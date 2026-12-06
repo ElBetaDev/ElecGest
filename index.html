@@ -1,0 +1,2715 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ElecGest – Gestion des commandes</title>
+<style>
+:root{
+  --bg:#f2f5fb; --panel:#ffffff; --panel2:#f8fafc; --text:#0f172a; --muted:#64748b;
+  --border:#e4e9f2; --accent:#3b82f6; --accent2:#6366f1;
+  --ok:#10b981; --warn:#f59e0b; --danger:#ef4444; --info:#0ea5e9;
+  --radius:16px; --shadow:0 1px 2px rgba(15,23,42,.06),0 10px 30px rgba(15,23,42,.07);
+  --grad:linear-gradient(135deg,#3b82f6,#6366f1);
+}
+[data-theme="dark"]{
+  --bg:#0a1120; --panel:#111b2f; --panel2:#0e1728; --text:#e7eefc; --muted:#8ea2c0;
+  --border:#1d2b45; --shadow:0 1px 2px rgba(0,0,0,.5),0 10px 30px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,'Inter',sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{margin:0;font-weight:700}
+button{font-family:inherit}
+input,select,textarea{font-family:inherit;font-size:14px}
+
+.app{display:grid;grid-template-columns:258px 1fr;min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:10px;padding:20px 14px;background:var(--panel);border-right:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.brand .logo{width:40px;height:40px;border-radius:12px;background:var(--grad);display:grid;place-items:center;font-size:20px;box-shadow:0 6px 18px rgba(59,130,246,.4)}
+.brand b{display:block;font-size:16px;letter-spacing:-.3px}
+.brand small{color:var(--muted);font-size:11px}
+nav{display:flex;flex-direction:column;gap:3px;overflow:auto;flex:1}
+.nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:11px;cursor:pointer;color:var(--muted);font-weight:600;font-size:13.5px;transition:.16s;border:none;background:none;text-align:left;width:100%}
+.nav-item:hover{background:var(--panel2);color:var(--text)}
+.nav-item.active{background:var(--grad);color:#fff;box-shadow:0 6px 18px rgba(59,130,246,.35)}
+.nav-item .ic{font-size:16px;width:20px;text-align:center}
+.side-foot{border-top:1px solid var(--border);padding-top:10px}
+
+.main{padding:22px 26px 60px;min-width:0}
+.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.topbar h1{font-size:23px;letter-spacing:-.5px}
+.topbar p{margin:3px 0 0;font-size:13px}
+.muted{color:var(--muted)}
+
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+.card h2{font-size:15px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.card h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.split{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:16px;align-items:start}
+@media(max-width:1150px){.split{grid-template-columns:1fr}.g4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:sticky;top:0;height:auto;z-index:60;flex-direction:row;align-items:center;padding:10px;overflow-x:auto}
+  .brand{padding:0}.brand small{display:none}
+  nav{flex-direction:row;gap:6px}
+  .nav-item{white-space:nowrap;padding:8px 11px}
+  .nav-item span:not(.ic){display:none}
+  .side-foot{display:none}
+  .main{padding:16px}
+  .g2,.g3,.g4{grid-template-columns:1fr}
+}
+
+.btn{display:inline-flex;align-items:center;gap:7px;justify-content:center;padding:9px 15px;border-radius:11px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-weight:600;font-size:13px;cursor:pointer;transition:.15s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,23,42,.1)}
+.btn:active{transform:none}
+.btn.primary{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(59,130,246,.35)}
+.btn.ok{background:var(--ok);border-color:transparent;color:#fff}
+.btn.danger{background:var(--danger);border-color:transparent;color:#fff}
+.btn.ghost{background:transparent}
+.btn.sm{padding:6px 10px;font-size:12px;border-radius:9px}
+.btn.w100{width:100%}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.icon-btn{border:none;background:var(--panel2);width:30px;height:30px;border-radius:9px;cursor:pointer;display:inline-grid;place-items:center;font-size:13px;color:var(--muted);transition:.15s}
+.icon-btn:hover{background:var(--border);color:var(--text)}
+.icon-btn.danger:hover{background:#fee2e2;color:#b91c1c}
+
+.kpi{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;right:-24px;top:-24px;width:80px;height:80px;border-radius:50%;background:var(--accent);opacity:.07}
+.kpi .lbl{font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.kpi .val{font-size:23px;font-weight:800;margin-top:7px;letter-spacing:-.7px}
+.kpi .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.kpi.ok .val{color:var(--ok)} .kpi.warn .val{color:var(--warn)} .kpi.danger .val{color:var(--danger)}
+
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.form-grid .col-span{grid-column:1/-1}
+.field{display:flex;flex-direction:column;gap:6px;position:relative}
+.field label{font-size:12px;font-weight:700;color:var(--muted)}
+.field input,.field select,.field textarea{padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text);outline:none;transition:.15s;width:100%}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);background:var(--panel);box-shadow:0 0 0 3px rgba(59,130,246,.14)}
+.field textarea{resize:vertical;min-height:64px}
+.switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13px;padding:9px 0}
+.switch input{display:none}
+.switch span{width:42px;height:24px;background:var(--border);border-radius:20px;position:relative;transition:.2s;flex-shrink:0}
+.switch span::after{content:"";position:absolute;width:18px;height:18px;background:#fff;border-radius:50%;top:3px;left:3px;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.switch input:checked + span{background:var(--ok)}
+.switch input:checked + span::after{left:21px}
+.switch input:disabled + span{opacity:.4;cursor:not-allowed}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.hint.warn{color:var(--warn);font-weight:600}
+.hint.danger{color:var(--danger);font-weight:600}
+
+.ac-wrap{position:relative}
+.ac-list{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--panel);border:1px solid var(--border);border-radius:13px;box-shadow:0 18px 40px rgba(15,23,42,.18);z-index:80;max-height:290px;overflow:auto;display:none;padding:5px}
+.ac-list.open{display:block}
+.ac-item{padding:8px 10px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:10px}
+.ac-item:hover,.ac-item.sel{background:var(--panel2)}
+.ac-item img{width:34px;height:34px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--panel2)}
+.ac-item b{display:block;font-size:13px;font-weight:700}
+.ac-item small{color:var(--muted);font-size:11.5px}
+.ac-item .price{margin-left:auto;font-weight:800;font-size:12.5px;color:var(--accent)}
+.ac-item.create{color:var(--accent);font-weight:700}
+
+.tbl-wrap{overflow-x:auto;border-radius:13px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{text-align:left;padding:11px 12px;background:var(--panel2);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:800;white-space:nowrap;border-bottom:1px solid var(--border)}
+thead th.sortable{cursor:pointer;user-select:none}
+thead th.sortable:hover{color:var(--text)}
+thead th .arr{opacity:.45;font-size:10px;margin-left:3px}
+thead th.active{color:var(--accent)}
+thead th.active .arr{opacity:1}
+tbody td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--panel2)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{text-align:center;color:var(--muted);padding:26px !important;font-style:italic}
+
+.prod-cell{display:flex;align-items:center;gap:10px;min-width:200px;cursor:pointer}
+.prod-cell img{width:38px;height:38px;border-radius:9px;object-fit:cover;flex-shrink:0;background:var(--panel2)}
+.prod-cell b{display:block;font-size:13px;line-height:1.25}
+.prod-cell small{color:var(--muted);font-size:11px}
+.thumb-lg{width:76px;height:76px;border-radius:13px;object-fit:cover;border:1px solid var(--border)}
+.thumb-hero{width:180px;height:180px;border-radius:16px;object-fit:cover;border:1px solid var(--border);flex-shrink:0}
+
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:800}
+.badge.ok{background:rgba(16,185,129,.14);color:#059669}
+.badge.warn{background:rgba(245,158,11,.16);color:#b45309}
+.badge.danger{background:rgba(239,68,68,.14);color:#b91c1c}
+.badge.info{background:rgba(14,165,233,.15);color:#0369a1}
+.badge.muted{background:var(--panel2);color:var(--muted)}
+[data-theme="dark"] .badge.ok{color:#34d399}
+[data-theme="dark"] .badge.warn{color:#fbbf24}
+[data-theme="dark"] .badge.danger{color:#f87171}
+[data-theme="dark"] .badge.info{color:#38bdf8}
+
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.toolbar .search{flex:1;min-width:200px;position:relative}
+.toolbar .search input{width:100%;padding:9px 12px 9px 34px;border-radius:11px;border:1px solid var(--border);background:var(--panel);color:var(--text);outline:none}
+.toolbar .search::before{content:"🔍";position:absolute;left:11px;top:9px;font-size:13px;opacity:.6}
+.toolbar select{padding:9px 11px;border-radius:11px;border:1px solid var(--border);background:var(--panel);color:var(--text)}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{padding:6px 13px;border-radius:20px;border:1px solid var(--border);background:var(--panel);cursor:pointer;font-size:12.5px;font-weight:700;color:var(--muted)}
+.chip.active{background:var(--grad);color:#fff;border-color:transparent}
+
+.chart{display:flex;align-items:flex-end;gap:14px;height:180px;padding:10px 4px 0}
+.bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+.bar{width:100%;max-width:48px;border-radius:9px 9px 4px 4px;background:var(--grad);position:relative;transition:.4s;min-height:4px;box-shadow:0 4px 14px rgba(59,130,246,.28)}
+.bar span{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:10.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+.bar-wrap small{font-size:11px;color:var(--muted);font-weight:700}
+
+.qty-stepper{
+  display:inline-flex;align-items:center;gap:0;
+  border:1px solid var(--border);border-radius:10px;
+  background:var(--panel2);overflow:hidden;
+  height:34px;
+}
+.qty-stepper button{
+  width:30px;height:100%;border:none;background:transparent;cursor:pointer;
+  font-size:16px;font-weight:800;color:var(--accent);
+  display:grid;place-items:center;transition:.15s;user-select:none;
+}
+.qty-stepper button:hover{background:var(--accent);color:#fff}
+.qty-stepper button:active{transform:scale(.92)}
+.qty-stepper button:disabled{opacity:.3;cursor:not-allowed;background:transparent;color:var(--muted);transform:none}
+.qty-stepper input.qty{
+  width:52px;height:100%;border:none;background:var(--panel);
+  color:var(--text);text-align:center;font-weight:800;font-size:13px;
+  padding:0 4px;outline:none;border-left:1px solid var(--border);border-right:1px solid var(--border);
+  -moz-appearance:textfield;
+}
+.qty-stepper input.qty::-webkit-outer-spin-button,
+.qty-stepper input.qty::-webkit-inner-spin-button{
+  -webkit-appearance:none;margin:0;
+}
+.qty-stepper input.qty:focus{background:#fff;box-shadow:inset 0 0 0 2px rgba(59,130,246,.25)}
+[data-theme="dark"] .qty-stepper input.qty:focus{background:var(--panel)}
+
+.totbox{background:var(--panel2);border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:9px;margin-top:14px}
+.totrow{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:600}
+.totrow b{color:var(--text)}
+.totrow.big{font-size:17px;padding-top:9px;border-top:1px dashed var(--border);color:var(--text)}
+.totrow.big b{color:var(--accent)}
+
+#modalRoot{position:fixed;inset:0;z-index:200;display:none}
+#modalRoot.open{display:block}
+.modal-backdrop{position:absolute;inset:0;background:rgba(8,15,30,.55);backdrop-filter:blur(3px);display:grid;place-items:center;padding:18px;overflow:auto}
+.modal{background:var(--panel);border-radius:20px;width:100%;max-width:640px;box-shadow:0 30px 80px rgba(0,0,0,.4);border:1px solid var(--border);animation:pop .2s ease;max-height:92vh;display:flex;flex-direction:column}
+@keyframes pop{from{transform:translateY(14px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:17px 20px;border-bottom:1px solid var(--border)}
+.modal-head h3{font-size:16px}
+.modal-body{padding:20px;overflow:auto}
+.modal-foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+
+#toastRoot{position:fixed;right:20px;bottom:20px;z-index:300;display:flex;flex-direction:column;gap:9px}
+.toast{background:var(--panel);border:1px solid var(--border);border-left:4px solid var(--ok);padding:12px 17px;border-radius:12px;box-shadow:0 14px 34px rgba(15,23,42,.2);font-weight:600;font-size:13px;animation:slideIn .25s ease;max-width:340px}
+.toast.err{border-left-color:var(--danger)}
+.toast.warn{border-left-color:var(--warn)}
+@keyframes slideIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+
+.img-row{display:flex;gap:14px;align-items:center}
+.alert-list{display:flex;flex-direction:column;gap:9px}
+.alert-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:11px;background:var(--panel2);border:1px solid var(--border)}
+.alert-item img{width:32px;height:32px;border-radius:8px;object-fit:cover}
+.alert-item b{font-size:12.5px}
+.alert-item small{color:var(--muted);font-size:11px}
+.tag{font-size:11px;font-weight:800;padding:2px 8px;border-radius:20px;background:var(--panel2)}
+.list-clean{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.list-clean li{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;background:var(--panel2);font-size:13px;font-weight:600}
+
+.dlv-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:800}
+.dlv-chip.ok{background:rgba(16,185,129,.14);color:#059669}
+.dlv-chip.pending{background:rgba(245,158,11,.16);color:#b45309}
+.dlv-chip.blocked{background:rgba(239,68,68,.14);color:#b91c1c}
+.dlv-chip small{opacity:.8;font-weight:600}
+[data-theme="dark"] .dlv-chip.ok{color:#34d399}
+[data-theme="dark"] .dlv-chip.pending{color:#fbbf24}
+[data-theme="dark"] .dlv-chip.blocked{color:#f87171}
+
+.prod-detail{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.prod-detail-info{flex:1;min-width:220px;display:flex;flex-direction:column;gap:10px}
+.detail-row{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;background:var(--panel2);border-radius:10px;font-size:13px}
+.detail-row span{color:var(--muted);font-weight:600}
+.detail-row b{text-align:right}
+
+tr.shortage{background:rgba(239,68,68,.06)}
+tr.shortage td{border-color:rgba(239,68,68,.2)}
+.stock-warn{color:var(--danger);font-weight:800;font-size:11px;display:block;margin-top:2px}
+
+.stock-neg{color:var(--danger);font-weight:800}
+.stock-neg-badge{background:rgba(239,68,68,.15);color:#b91c1c;padding:2px 8px;border-radius:20px;font-weight:800;font-size:11.5px}
+[data-theme="dark"] .stock-neg-badge{color:#f87171}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">⚡</div>
+      <div><b>ElecGest</b><small>Gestion des commandes</small></div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <button class="btn ghost w100" id="themeBtn">🌙 Mode sombre</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">Tableau de bord</h1>
+        <p class="muted" id="pageSub"></p>
+      </div>
+      <div style="display:flex;gap:9px">
+        <button class="btn" data-route="orders">🧾 Commandes</button>
+        <button class="btn primary" data-route="new-order">＋ Nouvelle commande</button>
+      </div>
+    </header>
+    <div id="view"></div>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+/* ========================================================================
+   UTILITAIRES
+   ======================================================================== */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const NF = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = n => NF.format(Number(n) || 0) + ' ' + state.settings.devise;
+const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('fr-FR') : '—';
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+
+function placeholder(text, hue = 210) {
+  const t = String(text || '?').trim().slice(0, 2).toUpperCase();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="hsl(${hue},72%,58%)"/><stop offset="1" stop-color="hsl(${hue + 45},72%,42%)"/>
+    </linearGradient></defs><rect width="120" height="120" rx="18" fill="url(#g)"/>
+    <text x="60" y="75" font-size="42" font-weight="700" font-family="Segoe UI,Arial" fill="#fff" text-anchor="middle">${t}</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+function qtyStepperHTML(value, dataAttr, extra = '') {
+  return `<div class="qty-stepper">
+    <button type="button" class="qty-minus" ${dataAttr} aria-label="Diminuer">−</button>
+    <input class="qty" type="number" min="1" step="1" value="${value}" ${dataAttr} ${extra}>
+    <button type="button" class="qty-plus" ${dataAttr} aria-label="Augmenter">+</button>
+  </div>`;
+}
+
+/* ========================================================================
+   ÉTAT / PERSISTANCE
+   ======================================================================== */
+const STORAGE_KEY = 'elecgest.v8';
+
+function seedState() {
+  const P = (ref, nom, cat, pa, pv, st, mn, hue) =>
+    ({ id: uid(), ref, nom, cat, prixAchat: pa, prixVente: pv, stock: st, stockMin: mn, image: placeholder(nom, hue), desc: '' });
+
+  const products = [
+    P('CBL-25', 'Câble électrique 2.5mm² (rouleau 100m)', 'Câbles', 3200, 4500, 24, 10, 200),
+    P('CBL-15', 'Câble électrique 1.5mm² (rouleau 100m)', 'Câbles', 2400, 3400, 8, 10, 190),
+    P('DIS-32', 'Disjoncteur 32A', 'Protection', 850, 1400, 48, 15, 10),
+    P('DIS-16', 'Disjoncteur 16A', 'Protection', 780, 1250, 6, 15, 350),
+    P('PRS-2P', 'Prise 2P+T encastrable', 'Appareillage', 210, 420, 120, 30, 150),
+    P('INT-SC', 'Interrupteur simple', 'Appareillage', 180, 380, 95, 25, 160),
+    P('LMP-LED', 'Ampoule LED 12W E27', 'Éclairage', 150, 320, 200, 50, 45),
+    P('TBL-3P', 'Tableau électrique 3 rangées', 'Tableaux', 4200, 6800, 12, 5, 265),
+    P('RLS-25', 'Relais modulaire 25A', 'Protection', 1100, 1850, 30, 10, 300),
+    P('MUL-6P', 'Multiprise 6 prises', 'Accessoires', 450, 850, 40, 12, 15)
+  ];
+
+  const clients = [
+    { id: uid(), nom: 'SARL BâtiPlus',    tel: '0550 12 34 56', email: 'contact@batiplus.dz', adresse: 'Alger',      note: 'Client régulier' },
+    { id: uid(), nom: 'EURL ÉlectroSud',  tel: '0661 22 33 44', email: 'info@electrosud.dz',  adresse: 'Blida',      note: '' },
+    { id: uid(), nom: 'M. Ahmed Benali',  tel: '0770 55 66 77', email: '',                    adresse: 'Oran',       note: 'Client fidèle' },
+    { id: uid(), nom: 'SARL Lumière & Co',tel: '0555 99 88 77', email: '',                    adresse: 'Constantine',note: '' },
+    { id: uid(), nom: 'Mme Nadia Kerbadj',tel: '0699 11 22 33', email: '',                    adresse: 'Sétif',      note: '' }
+  ];
+
+  const sellers = [{ id: uid(), nom: 'Dinne Kaiboub' }, { id: uid(), nom: 'Abdou Benz' }];
+
+  const suppliers = [
+    { id: uid(), nom: 'Électro Import SARL',  tel: '0550 11 22 33', email: 'contact@electroimport.dz', adresse: 'Alger' },
+    { id: uid(), nom: 'Sofelec Distribution', tel: '0661 44 55 66', email: 'info@sofelec.dz',          adresse: 'Oran' },
+    { id: uid(), nom: 'Maghreb Câbles',       tel: '0770 88 99 00', email: '',                         adresse: 'Blida' },
+    { id: uid(), nom: 'Sonelgaz Équipements', tel: '0555 77 66 55', email: '',                         adresse: 'Constantine' },
+    { id: uid(), nom: 'Lumière & Fils',       tel: '0699 33 22 11', email: '',                         adresse: 'Sétif' }
+  ];
+
+  const orders = [], payments = [];
+  let counter = 0;
+  const year = new Date().getFullYear();
+
+  function addSale(ago, ci, vend, items, remise, verse, livre) {
+    const date = daysAgo(ago);
+    counter++;
+    const o = {
+      id: uid(), type: 'vente', num: `CMD-${year}-${String(counter).padStart(4, '0')}`,
+      date, clientId: clients[ci].id, vendeur: vend, remise, verse: 0, livre,
+      dateLivraison: livre ? date : '', noteLivraison: '',
+      note: '', lignes: items.map(([i, q]) => ({ productId: products[i].id, nom: products[i].nom, prix: products[i].prixVente, qte: q }))
+    };
+    orders.push(o);
+    if (verse > 0) {
+      payments.push({
+        id: uid(), clientId: o.clientId, date, montant: verse, mode: 'Espèces',
+        note: 'Versement à la commande ' + o.num, allocations: [{ orderId: o.id, montant: verse }]
+      });
+    }
+  }
+
+  addSale(20, 0, 'Dinne Kaiboub',   [[0, 2], [2, 3]],  500, 9000, true);
+  addSale(12, 1, 'Abdou Benz', [[4, 10], [5, 6]], 0,   3000, true);
+  addSale(6,  2, 'Dinne Kaiboub',   [[6, 20]],         200, 0,    false);
+  addSale(2,  3, 'Abdou Benz', [[7, 1], [9, 2]],  0,   0,    false);
+
+  orders.forEach(o => {
+    o.lignes.forEach(l => {
+      const p = products.find(x => x.id === l.productId);
+      if (p) p.stock -= l.qte;
+    });
+  });
+
+  return {
+    settings: { entreprise: 'ÉlectroPro Distribution', devise: 'DA', tva: 0, adresse: 'Zone industrielle, Alger', tel: '0550 00 00 00' },
+    sellers, suppliers, clients, products, orders, payments
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (!Array.isArray(s.suppliers)) s.suppliers = [];
+      return s;
+    }
+  } catch (e) { console.warn(e); }
+  const s = seedState();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  return s;
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+let state = loadState();
+
+/* ========================================================================
+   CALCULS MÉTIER
+   ======================================================================== */
+function orderTotals(o) {
+  const brut = o.lignes.reduce((s, l) => s + l.prix * l.qte, 0);
+  const remise = Number(o.remise) || 0;
+  return { brut, remise, net: Math.max(0, brut - remise) };
+}
+function paidByOrderMap() {
+  const map = {};
+  state.payments.forEach(p => (p.allocations || []).forEach(a => {
+    if (a.orderId) map[a.orderId] = (map[a.orderId] || 0) + a.montant;
+  }));
+  return map;
+}
+function orderPaid(id, map) { return (map || paidByOrderMap())[id] || 0; }
+function clientBalance(clientId) {
+  const due = state.orders.filter(o => o.type === 'vente' && o.clientId === clientId)
+    .reduce((s, o) => s + orderTotals(o).net, 0);
+  const paid = state.payments.filter(p => p.clientId === clientId).reduce((s, p) => s + p.montant, 0);
+  return due - paid;
+}
+function clientDue(clientId) {
+  return state.orders.filter(o => o.type === 'vente' && o.clientId === clientId)
+    .reduce((s, o) => s + orderTotals(o).net, 0);
+}
+function clientName(id) { return state.clients.find(c => c.id === id)?.nom || 'Client supprimé'; }
+
+function allocate(clientId, montant) {
+  const paidMap = paidByOrderMap();
+  const list = state.orders
+    .filter(o => o.type === 'vente' && o.clientId === clientId)
+    .map(o => ({ o, net: orderTotals(o).net, paid: paidMap[o.id] || 0 }))
+    .filter(x => x.net - x.paid > 0.009)
+    .sort((a, b) => a.o.date.localeCompare(b.o.date) || a.o.num.localeCompare(b.o.num));
+
+  let rest = Number(montant) || 0;
+  const allocs = [];
+  for (const x of list) {
+    if (rest <= 0.009) break;
+    const due = x.net - x.paid;
+    const take = Math.min(due, rest);
+    allocs.push({ orderId: x.o.id, montant: take });
+    rest -= take;
+  }
+  if (rest > 0.009) allocs.push({ orderId: null, montant: rest });
+  return allocs;
+}
+function nextNum(type) {
+  const prefix = type === 'achat' ? 'BA' : 'CMD';
+  const n = state.orders.filter(o => o.type === type).length + 1;
+  return `${prefix}-${new Date().getFullYear()}-${String(n).padStart(4, '0')}`;
+}
+function orderStatus(o, paidMap) {
+  const net = orderTotals(o).net;
+  const paid = orderPaid(o.id, paidMap);
+  if (paid >= net - 0.009) return { k: 'ok', label: 'Payé' };
+  if (paid > 0.009) return { k: 'warn', label: 'Partiel' };
+  return { k: 'danger', label: 'Impayé' };
+}
+function allCategories() {
+  return [...new Set(state.products.map(p => p.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+/* ========================================================================
+   RÈGLE MÉTIER : LIVRAISON BLOQUÉE SI STOCK NÉGATIF
+   ======================================================================== */
+/**
+ * Vérifie si une commande peut passer en "Livré".
+ * RÈGLE : la livraison est bloquée si AU MOINS UN article de la commande
+ * a un stock actuellement NÉGATIF (indique un manque à combler).
+ * Le stock 0 n'est PAS bloquant (l'article est épuisé mais la commande a
+ * déjà réservé sa quantité, l'utilisateur peut livrer une dernière fois).
+ */
+function canBeDelivered(order) {
+  const blockers = [];
+  order.lignes.forEach(l => {
+    const p = state.products.find(x => x.id === l.productId);
+    if (!p) return;
+    if (p.stock < 0) {
+      blockers.push({
+        nom: p.nom,
+        ref: p.ref,
+        stockActuel: p.stock,
+        manque: Math.abs(p.stock),
+        image: p.image
+      });
+    }
+  });
+  return { ok: blockers.length === 0, blockers };
+}
+
+/** Utilisée à la CRÉATION d'une commande : vérifie si le stock deviendra négatif */
+function checkAvailability(lignes) {
+  const ruptures = [];
+  lignes.forEach(l => {
+    const p = state.products.find(x => x.id === l.productId);
+    if (!p) return;
+    if (l.qte > p.stock) {
+      ruptures.push({
+        nom: p.nom, ref: p.ref, qteDemandee: l.qte, stockDispo: p.stock,
+        manque: l.qte - p.stock, image: p.image, productId: p.id
+      });
+    }
+  });
+  return ruptures;
+}
+
+/* ========================================================================
+   IMPRESSION
+   ======================================================================== */
+function printOrder(orderId) {
+  const o = state.orders.find(x => x.id === orderId);
+  if (!o) return toast('Document introuvable', 'err');
+
+  const isAchat = o.type === 'achat';
+  const t = orderTotals(o);
+  const paidMap = paidByOrderMap();
+  const paid = isAchat ? 0 : orderPaid(o.id, paidMap);
+  const reste = t.net - paid;
+  const clientNom = isAchat ? (o.fournisseur || '—') : clientName(o.clientId);
+  const clientInfo = !isAchat ? state.clients.find(c => c.id === o.clientId) : null;
+  const supplierInfo = isAchat ? (state.suppliers || []).find(s => s.nom === o.fournisseur) : null;
+
+  const lignesHTML = o.lignes.map(l => {
+    const p = state.products.find(x => x.id === l.productId) || {};
+    return `<tr>
+      <td>${esc(l.nom)}<br><small class="muted">${esc(p.ref || '')}</small></td>
+      <td class="num">${money(l.prix)}</td>
+      <td class="num">${l.qte}</td>
+      <td class="num"><b>${money(l.prix * l.qte)}</b></td>
+    </tr>`;
+  }).join('');
+
+  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+    <title>${isAchat ? "Bon d'achat" : 'Bon de commande'} ${o.num}</title>
+    <style>
+      *{box-sizing:border-box}
+      body{font-family:'Segoe UI',Arial,sans-serif;margin:0;padding:28px;color:#0f172a;font-size:13px;max-width:820px;margin:0 auto}
+      .toolbar{position:fixed;top:10px;right:10px;display:flex;gap:8px;z-index:10}
+      .toolbar button{padding:9px 16px;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;font-family:inherit}
+      .btn-print{background:#3b82f6;color:#fff}
+      .btn-close{background:#e2e8f0;color:#0f172a}
+      .header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #3b82f6;padding-bottom:14px;margin-bottom:20px;gap:16px}
+      .brand h1{margin:0 0 4px;font-size:20px;color:#3b82f6}
+      .brand p{margin:2px 0;color:#64748b;font-size:11.5px}
+      .doc-title{text-align:right;flex-shrink:0}
+      .doc-title h2{margin:0;font-size:17px;text-transform:uppercase;letter-spacing:1px}
+      .doc-title .num{font-size:13px;font-weight:800;color:#3b82f6;margin-top:4px}
+      .doc-title .date{color:#64748b;font-size:11.5px;margin-top:3px}
+      .meta{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+      .meta-box{background:#f8fafc;padding:11px 13px;border-radius:8px;border-left:3px solid #3b82f6}
+      .meta-box .lbl{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748b;font-weight:800;margin-bottom:4px}
+      .meta-box b{display:block;font-size:13px}
+      .meta-box small{color:#64748b;font-size:11px;display:block;margin-top:2px}
+      table{width:100%;border-collapse:collapse;margin-bottom:14px}
+      th{background:#f1f5f9;padding:8px 10px;text-align:left;font-size:10.5px;text-transform:uppercase;color:#64748b;border-bottom:2px solid #e2e8f0}
+      td{padding:8px 10px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+      .num{text-align:right;font-variant-numeric:tabular-nums}
+      .muted{color:#64748b;font-size:10.5px}
+      .totaux{margin-left:auto;width:300px}
+      .totaux div{display:flex;justify-content:space-between;padding:5px 0;font-size:12.5px}
+      .totaux .big{border-top:2px solid #3b82f6;margin-top:6px;padding-top:10px;font-size:15px;font-weight:800}
+      .totaux .big b{color:#3b82f6}
+      .footer{margin-top:40px;display:flex;justify-content:space-between;font-size:11px;color:#64748b;gap:20px}
+      .note{background:#f8fafc;padding:9px 13px;border-radius:8px;font-size:11.5px;margin-bottom:14px}
+      .status-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:800}
+      .status-badge.ok{background:#d1fae5;color:#065f46}
+      .status-badge.pending{background:#fef3c7;color:#92400e}
+      @media print{body{padding:15px}.no-print{display:none!important}}
+    </style>
+  </head><body>
+    <div class="toolbar no-print">
+      <button class="btn-print" onclick="window.print()">🖨️ Imprimer</button>
+      <button class="btn-close" onclick="window.close()">✕ Fermer</button>
+    </div>
+    <div class="header">
+      <div class="brand">
+        <h1>⚡ ${esc(state.settings.entreprise)}</h1>
+        <p>${esc(state.settings.adresse)}</p>
+        <p>Tél : ${esc(state.settings.tel)}</p>
+      </div>
+      <div class="doc-title">
+        <h2>${isAchat ? "Bon d'achat" : 'Bon de commande'}</h2>
+        <div class="num">N° ${esc(o.num)}</div>
+        <div class="date">Date : ${fmtDate(o.date)}</div>
+      </div>
+    </div>
+    <div class="meta">
+      <div class="meta-box">
+        <div class="lbl">${isAchat ? 'Fournisseur' : 'Client'}</div>
+        <b>${esc(clientNom)}</b>
+        ${clientInfo ? `<small>${esc(clientInfo.tel || '')}${clientInfo.adresse ? ' · ' + esc(clientInfo.adresse) : ''}</small>` : ''}
+        ${supplierInfo ? `<small>${esc(supplierInfo.tel || '')}${supplierInfo.adresse ? ' · ' + esc(supplierInfo.adresse) : ''}</small>` : ''}
+      </div>
+      <div class="meta-box">
+        <div class="lbl">Livraison</div>
+        <b><span class="status-badge ${o.livre ? 'ok' : 'pending'}">${o.livre ? (isAchat ? '✅ Reçu' : '✅ Livré') : '⏳ En attente'}</span></b>
+        ${o.dateLivraison ? `<small>Le ${fmtDate(o.dateLivraison)}</small>` : ''}
+        ${!isAchat ? `<small>Vendeur : ${esc(o.vendeur || '—')}</small>` : ''}
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Article</th><th class="num">P.U.</th><th class="num">Qté</th><th class="num">Total</th></tr></thead>
+      <tbody>${lignesHTML}</tbody>
+    </table>
+    <div class="totaux">
+      <div><span>Sous-total</span><b>${money(t.brut)}</b></div>
+      ${t.remise ? `<div><span>Remise</span><b>- ${money(t.remise)}</b></div>` : ''}
+      <div class="big"><span>Total ${isAchat ? 'achat' : 'net'}</span><b>${money(t.net)}</b></div>
+      ${!isAchat ? `<div><span>Montant versé</span><b style="color:#059669">${money(paid)}</b></div>
+        <div><span>Reste à payer</span><b style="color:${reste > 0.009 ? '#dc2626' : '#059669'}">${money(reste)}</b></div>` : ''}
+    </div>
+    ${o.note ? `<div class="note"><b>Note :</b> ${esc(o.note)}</div>` : ''}
+    ${o.noteLivraison ? `<div class="note"><b>Livraison :</b> ${esc(o.noteLivraison)}</div>` : ''}
+    <div class="footer">
+      <div>Signature client : __________________</div>
+      <div>Signature entreprise : __________________</div>
+    </div>
+  </body></html>`;
+
+  const w = window.open('', '_blank', 'width=850,height=950');
+  if (!w) { toast('Autorisez les popups pour imprimer', 'err'); return; }
+  w.document.write(html);
+  w.document.close();
+}
+
+/* ========================================================================
+   LIVRAISON — bloquée si un article a un stock négatif
+   ======================================================================== */
+function deliveryModal(o) {
+  const isAchat = o.type === 'achat';
+  const currentDate = o.dateLivraison || (o.livre ? todayISO() : '');
+  const check = isAchat ? { ok: true, blockers: [] } : canBeDelivered(o);
+  const blocked = !isAchat && !check.ok;
+
+  const blockHTML = blocked ? `
+    <div class="field col-span">
+      <div style="background:rgba(239,68,68,.1);border:1px solid var(--danger);border-radius:11px;padding:12px">
+        <b style="color:var(--danger);display:block;margin-bottom:8px">⛔ Livraison impossible — stock négatif</b>
+        <div style="font-size:12.5px;margin-bottom:6px">Les articles suivants sont en stock négatif :</div>
+        ${check.blockers.map(r => `<div style="font-size:12.5px;margin-top:4px">• <b>${esc(r.nom)}</b> — stock actuel : <span style="color:var(--danger);font-weight:800">${r.stockActuel}</span> (manque ${r.manque})</div>`).join('')}
+        <div class="hint danger" style="margin-top:8px">Réapprovisionnez ces articles via un bon d'achat avant de marquer la commande comme livrée.</div>
+      </div>
+    </div>` : '';
+
+  openModal(`État de livraison — ${esc(o.num)}`, `
+    <div class="form-grid">
+      ${blockHTML}
+      <div class="field col-span">
+        <label>Statut de livraison</label>
+        <select id="dlv-status" ${blocked ? 'disabled' : ''}>
+          <option value="0" ${!o.livre ? 'selected' : ''}>⏳ En attente de livraison</option>
+          <option value="1" ${o.livre ? 'selected' : ''} ${blocked ? 'disabled' : ''}>✅ ${isAchat ? 'Marchandise reçue' : 'Commande livrée'}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Date de livraison</label>
+        <input type="date" id="dlv-date" value="${currentDate}">
+      </div>
+      <div class="field">
+        <label>Note de livraison</label>
+        <input id="dlv-note" value="${esc(o.noteLivraison || '')}" placeholder="Transporteur, BL, remarque...">
+      </div>
+      <div class="field col-span">
+        <div class="hint">
+          ℹ️ ${isAchat
+            ? 'Le passage à « Reçu » ajoutera automatiquement les quantités au stock. Le retour à « En attente » les retirera.'
+            : 'La livraison est bloquée tant qu\'un article de la commande est en stock négatif.'}
+        </div>
+      </div>
+    </div>
+  `, `<button class="btn ghost" data-close>Annuler</button>
+      <button class="btn primary" id="dlv-save" ${blocked ? 'disabled' : ''}>✅ Enregistrer</button>`);
+
+  $('#dlv-save').onclick = () => {
+    if (blocked) return toast('Stock négatif : livraison impossible', 'err');
+    const wasLivre = !!o.livre;
+    const nowLivre = $('#dlv-status').value === '1';
+
+    // Double vérification au moment d'enregistrer
+    if (!isAchat && nowLivre) {
+      const checkNow = canBeDelivered(o);
+      if (!checkNow.ok) {
+        return toast('⛔ Stock négatif sur ' + checkNow.blockers.length + ' article(s) : livraison impossible', 'err');
+      }
+    }
+
+    o.livre = nowLivre;
+    o.dateLivraison = $('#dlv-date').value || (nowLivre ? todayISO() : '');
+    o.noteLivraison = $('#dlv-note').value || '';
+
+    if (isAchat && wasLivre !== nowLivre) {
+      o.lignes.forEach(l => {
+        const p = state.products.find(x => x.id === l.productId);
+        if (!p) return;
+        if (nowLivre) p.stock += l.qte;
+        else p.stock -= l.qte;
+      });
+    }
+
+    save(); closeModal(); render();
+    if (wasLivre !== nowLivre) {
+      toast(nowLivre
+        ? (isAchat ? '✅ Marchandise reçue, stock mis à jour' : '✅ Commande livrée')
+        : '⏳ Statut : en attente de livraison');
+    } else {
+      toast('Informations de livraison mises à jour');
+    }
+  };
+}
+
+/* ========================================================================
+   UI GÉNÉRIQUE
+   ======================================================================== */
+const ui = {
+  orders:   { q: '', sort: 'date', dir: -1, filter: 'all', dlv: 'all' },
+  purchases:{ q: '', sort: 'date', dir: -1, dlv: 'all' },
+  stock:    { q: '', sort: 'nom',  dir: 1, cat: 'all' },
+  clients:  { q: '', sort: 'nom',  dir: 1 },
+  payments: { q: '', sort: 'date', dir: -1 },
+  reports:  { q: '', sort: 'date', dir: -1, from: daysAgo(30), to: todayISO() }
+};
+
+function toast(msg, type = 'ok') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type === 'ok' ? '' : type);
+  el.textContent = msg;
+  $('#toastRoot').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = '.3s'; setTimeout(() => el.remove(), 300); }, 3200);
+}
+function openModal(title, body, footer) {
+  const root = $('#modalRoot');
+  root.innerHTML = `<div class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head"><h3>${title}</h3><button class="icon-btn" data-close>✕</button></div>
+      <div class="modal-body">${body}</div>
+      <div class="modal-foot">${footer || ''}</div>
+    </div></div>`;
+  root.classList.add('open');
+}
+function closeModal() {
+  const r = $('#modalRoot');
+  r.classList.remove('open');
+  setTimeout(() => { r.innerHTML = ''; }, 150);
+}
+$('#modalRoot').addEventListener('click', e => {
+  if (e.target.matches('[data-close]') || e.target.classList.contains('modal-backdrop')) closeModal();
+});
+
+function tableHeader(cols, tkey) {
+  const s = ui[tkey];
+  return cols.map(c => {
+    const active = s.sort === c.key;
+    const arrow = active ? (s.dir > 0 ? '▲' : '▼') : '⇅';
+    return `<th class="sortable ${active ? 'active' : ''} ${c.cls || ''}" data-sort="${c.key}" data-table="${tkey}">${c.label}<span class="arr">${arrow}</span></th>`;
+  }).join('');
+}
+function applySort(rows, tkey, accessors) {
+  const s = ui[tkey];
+  const get = accessors[s.sort] || accessors[Object.keys(accessors)[0]];
+  return rows.slice().sort((a, b) => {
+    let va = get(a), vb = get(b);
+    if (typeof va === 'string' || typeof vb === 'string') {
+      return String(va ?? '').toLowerCase().localeCompare(String(vb ?? '').toLowerCase()) * s.dir;
+    }
+    return ((va || 0) - (vb || 0)) * s.dir;
+  });
+}
+
+function setupAutocomplete(input, listEl, getItems, onPick) {
+  function close() { listEl.innerHTML = ''; listEl.classList.remove('open'); }
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    if (!q) { close(); return; }
+    const items = getItems(q);
+    if (!items.length) { close(); return; }
+    listEl.innerHTML = items.map((it, i) => `<div class="ac-item ${it.cls || ''}" data-i="${i}">${it.html}</div>`).join('');
+    listEl.classList.add('open');
+    listEl._items = items;
+  });
+  listEl.addEventListener('mousedown', e => {
+    const el = e.target.closest('.ac-item');
+    if (!el) return;
+    e.preventDefault();
+    const it = listEl._items[+el.dataset.i];
+    if (it) onPick(it);
+    close();
+  });
+  input.addEventListener('blur', () => setTimeout(close, 140));
+}
+
+/* ========================================================================
+   NAVIGATION
+   ======================================================================== */
+const NAV = [
+  ['dashboard',  '📊', 'Tableau de bord'],
+  ['new-order',  '➕', 'Nouvelle commande'],
+  ['orders',     '🧾', 'Commandes'],
+  ['purchases',  '🛒', "Bons d'achat"],
+  ['stock',      '📦', 'Stock'],
+  ['clients',    '👥', 'Clients'],
+  ['payments',   '💰', 'Versements'],
+  ['reports',    '📈', 'Rapports'],
+  ['settings',   '⚙️', 'Paramètres']
+];
+const TITLES = {
+  'dashboard':  ['Tableau de bord', 'Vue d\'ensemble de votre activité'],
+  'new-order':  ['Nouvelle commande', 'Créez un bon de commande client'],
+  'orders':     ['Commandes clients', 'Suivi, encaissements et livraisons'],
+  'purchases':  ['Bons d\'achat fournisseur', 'Réapprovisionnement de votre stock'],
+  'stock':      ['Stock & articles', 'Catalogue produits avec photos'],
+  'clients':    ['Clients', 'Fiches, soldes et règlements globaux'],
+  'payments':   ['Versements', 'Tous les encaissements enregistrés'],
+  'reports':    ['Rapports', 'Analyses, marges et créances'],
+  'settings':   ['Paramètres', 'Configuration de l\'application']
+};
+
+let route = 'dashboard';
+function setRoute(r) { route = r; window.scrollTo({ top: 0 }); render(); }
+
+document.addEventListener('click', e => {
+  const r = e.target.closest('[data-route]');
+  if (r) { setRoute(r.dataset.route); }
+  const th = e.target.closest('[data-sort]');
+  if (th) {
+    const t = th.dataset.table, col = th.dataset.sort, s = ui[t];
+    if (!s) return;
+    if (s.sort === col) s.dir *= -1; else { s.sort = col; s.dir = 1; }
+    render();
+  }
+});
+document.addEventListener('input', e => {
+  const el = e.target.closest('[data-search]');
+  if (!el) return;
+  const t = el.dataset.search;
+  ui[t].q = el.value;
+  render();
+  const n = document.querySelector(`[data-search="${t}"]`);
+  if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+});
+document.addEventListener('change', e => {
+  const el = e.target.closest('[data-filter]');
+  if (!el) return;
+  const [t, k] = el.dataset.filter.split('.');
+  ui[t][k] = el.value;
+  render();
+});
+
+/* ========================================================================
+   RENDER PRINCIPAL
+   ======================================================================== */
+function render() {
+  $('#nav').innerHTML = NAV.map(([k, ic, lbl]) =>
+    `<button class="nav-item ${route === k ? 'active' : ''}" data-route="${k}"><span class="ic">${ic}</span><span>${lbl}</span></button>`
+  ).join('');
+
+  const t = TITLES[route];
+  $('#pageTitle').textContent = t[0];
+  $('#pageSub').textContent = t[1];
+
+  const v = $('#view');
+  const fn = {
+    'dashboard': viewDashboard, 'new-order': viewNewOrder, 'orders': viewOrders,
+    'purchases': viewPurchases, 'stock': viewStock, 'clients': viewClients,
+    'payments': viewPayments, 'reports': viewReports, 'settings': viewSettings
+  }[route];
+  v.innerHTML = fn();
+  const binder = {
+    'dashboard': () => {}, 'new-order': bindNewOrder, 'orders': bindOrders,
+    'purchases': bindPurchases, 'stock': bindStock, 'clients': bindClients,
+    'payments': bindPayments, 'reports': bindReports, 'settings': bindSettings
+  }[route];
+  if (binder) binder();
+}
+
+/* ========================================================================
+   1. TABLEAU DE BORD
+   ======================================================================== */
+function viewDashboard() {
+  const ventes = state.orders.filter(o => o.type === 'vente');
+  const paidMap = paidByOrderMap();
+  const ca = ventes.reduce((s, o) => s + orderTotals(o).net, 0);
+  const encaisse = state.payments.reduce((s, p) => s + p.montant, 0);
+  const reste = ca - encaisse;
+  const nonLivrees = ventes.filter(o => !o.livre).length;
+  const alertes = state.products.filter(p => p.stock <= p.stockMin);
+
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
+    const key = d.toISOString().slice(0, 7);
+    months.push({ key, label: d.toLocaleDateString('fr-FR', { month: 'short' }), val: 0 });
+  }
+  ventes.forEach(o => {
+    const m = months.find(x => x.key === o.date.slice(0, 7));
+    if (m) m.val += orderTotals(o).net;
+  });
+  const maxV = Math.max(...months.map(m => m.val), 1);
+
+  const recent = ventes.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+
+  return `
+  <div class="grid g4" style="margin-bottom:16px">
+    <div class="kpi"><div class="lbl">Chiffre d'affaires</div><div class="val">${money(ca)}</div><div class="sub">${ventes.length} commandes</div></div>
+    <div class="kpi ok"><div class="lbl">Total encaissé</div><div class="val">${money(encaisse)}</div><div class="sub">${state.payments.length} versements</div></div>
+    <div class="kpi ${reste > 0 ? 'danger' : 'ok'}"><div class="lbl">Reste à recouvrer</div><div class="val">${money(reste)}</div><div class="sub">Créances clients</div></div>
+    <div class="kpi ${nonLivrees ? 'warn' : 'ok'}"><div class="lbl">À livrer</div><div class="val">${nonLivrees}</div><div class="sub">commandes en attente</div></div>
+  </div>
+
+  <div class="split" style="margin-bottom:16px">
+    <section class="card">
+      <h2><span class="dot"></span>Évolution des ventes (6 derniers mois)</h2>
+      <div class="chart">
+        ${months.map(m => `<div class="bar-wrap">
+          <div class="bar" style="height:${Math.max(4, (m.val / maxV) * 100)}%"><span>${m.val ? (m.val / 1000).toFixed(0) + 'k' : ''}</span></div>
+          <small>${m.label}</small></div>`).join('')}
+      </div>
+    </section>
+    <section class="card">
+      <h2><span class="dot"></span>Alertes de stock</h2>
+      ${alertes.length ? `<div class="alert-list">${alertes.slice(0, 6).map(p => `
+        <div class="alert-item">
+          <img src="${p.image}" alt="">
+          <div style="flex:1"><b>${esc(p.nom)}</b><br><small>${esc(p.ref)}</small></div>
+          <span class="badge ${p.stock < 0 ? 'danger' : p.stock === 0 ? 'danger' : 'warn'}">${p.stock < 0 ? '⛔ ' + p.stock : p.stock + ' en stock'}</span>
+        </div>`).join('')}</div>`
+      : `<p class="muted" style="margin:0">✅ Aucune alerte, tous les stocks sont suffisants.</p>`}
+    </section>
+  </div>
+
+  <div class="split">
+    <section class="card">
+      <h2><span class="dot"></span>Dernières commandes</h2>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>N°</th><th>Date</th><th>Client</th><th class="num">Total</th><th>Paiement</th><th>Livraison</th><th style="width:80px">Actions</th></tr></thead>
+        <tbody>${recent.length ? recent.map(o => {
+          const st = orderStatus(o, paidMap);
+          const canDeliver = canBeDelivered(o).ok;
+          return `<tr>
+            <td><b>${esc(o.num)}</b></td>
+            <td>${fmtDate(o.date)}</td>
+            <td>${esc(clientName(o.clientId))}</td>
+            <td class="num"><b>${money(orderTotals(o).net)}</b></td>
+            <td><span class="badge ${st.k}">${st.label}</span></td>
+            <td>${o.livre
+              ? `<span class="dlv-chip ok">✅ Livré${o.dateLivraison ? ' <small>· ' + fmtDate(o.dateLivraison) + '</small>' : ''}</span>`
+              : canDeliver
+                ? '<span class="dlv-chip pending">⏳ En attente</span>'
+                : '<span class="dlv-chip blocked">⛔ Stock négatif</span>'}</td>
+            <td><button class="icon-btn" title="Imprimer" data-quickprint="${o.id}">🖨</button></td>
+          </tr>`;
+        }).join('') : `<tr><td colspan="7" class="empty">Aucune commande</td></tr>`}</tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <h2><span class="dot"></span>Top clients (par CA)</h2>
+      <ul class="list-clean">
+        ${state.clients.map(c => ({ c, v: clientDue(c.id) }))
+          .filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 6)
+          .map(x => `<li><span>${esc(x.c.nom)}</span><b>${money(x.v)}</b></li>`).join('')
+          || '<li class="muted" style="justify-content:center">Aucune donnée</li>'}
+      </ul>
+      <div style="margin-top:14px;display:flex;gap:9px">
+        <button class="btn w100" data-route="clients">Voir les clients</button>
+        <button class="btn w100 primary" data-route="reports">Rapports</button>
+      </div>
+    </section>
+  </div>`;
+}
+
+/* ========================================================================
+   2. NOUVELLE COMMANDE
+   ======================================================================== */
+let draft = null;
+
+function newDraft() {
+  return {
+    type: 'vente', date: todayISO(), vendeur: state.sellers[0]?.nom || '',
+    clientId: '', clientNom: '', lignes: [], remise: 0, verse: 0, livre: false, note: ''
+  };
+}
+
+function viewNewOrder() {
+  if (!draft) draft = newDraft();
+  const d = draft;
+
+  return `
+  <div class="split">
+    <div class="grid" style="gap:16px">
+      <section class="card">
+        <h2><span class="dot"></span>Sélection des produits</h2>
+        <div class="field ac-wrap">
+          <label>Rechercher un article (nom ou référence)</label>
+          <input id="prodSearch" placeholder="Ex : disjoncteur, CBL-25, LED..." autocomplete="off">
+          <div class="ac-list" id="prodList"></div>
+        </div>
+
+        <div class="tbl-wrap" style="margin-top:14px">
+          <table>
+            <thead><tr><th>Article</th><th class="num">P.U.</th><th class="num" style="width:120px">Qté</th><th class="num">Total</th><th style="width:44px"></th></tr></thead>
+            <tbody id="linesBody">${linesHTML(d)}</tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2><span class="dot"></span>Informations de vente</h2>
+      <div class="form-grid" style="grid-template-columns:1fr">
+        <div class="field">
+          <label>Vendeur</label>
+          <select id="f-vendeur">
+            ${state.sellers.map(s => `<option ${s.nom === d.vendeur ? 'selected' : ''}>${esc(s.nom)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Client</label>
+          <div class="ac-wrap">
+            <input id="f-client" placeholder="Rechercher ou saisir un client..." value="${esc(d.clientNom)}" autocomplete="off">
+            <div class="ac-list" id="clientList"></div>
+          </div>
+          <div class="hint" id="clientInfo"></div>
+        </div>
+        <div class="field">
+          <label>Date de la commande</label>
+          <input type="date" id="f-date" value="${d.date}">
+        </div>
+        <div class="field">
+          <label>Montant de la remise (${state.settings.devise})</label>
+          <input type="number" id="f-remise" min="0" step="0.01" value="${d.remise}">
+        </div>
+        <div class="field">
+          <label>Montant versé (${state.settings.devise})</label>
+          <input type="number" id="f-verse" min="0" step="0.01" value="${d.verse}">
+        </div>
+        <div class="field">
+          <label>Statut de livraison</label>
+          <label class="switch"><input type="checkbox" id="f-livre" ${d.livre ? 'checked' : ''}><span></span> Commande livrée</label>
+          <div class="hint" id="livreHint"></div>
+        </div>
+        <div class="field">
+          <label>Note</label>
+          <textarea id="f-note" placeholder="Remarque, conditions de paiement...">${esc(d.note)}</textarea>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2><span class="dot"></span>Récapitulatif</h2>
+    <div id="totalsBox">${totalsHTML(d)}</div>
+    <div style="display:flex;gap:9px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn ghost" id="btnReset" style="flex:1;min-width:140px">Réinitialiser</button>
+      <button class="btn primary" id="btnSaveOrder" style="flex:2;min-width:200px">💾 Enregistrer la commande</button>
+    </div>
+  </section>`;
+}
+
+function linesHTML(d) {
+  if (!d.lignes.length) return `<tr><td colspan="5" class="empty">Aucun article — recherchez un produit ci-dessus.</td></tr>`;
+  return d.lignes.map((l, i) => {
+    const p = state.products.find(x => x.id === l.productId) || {};
+    const stockOk = p.stock >= l.qte;
+    const manque = stockOk ? 0 : l.qte - p.stock;
+    return `<tr class="${stockOk ? '' : 'shortage'}">
+      <td><div class="prod-cell"><img src="${p.image || ''}" alt="">
+        <div><b>${esc(l.nom)}</b><small>${esc(p.ref || '')} · stock ${p.stock}</small>
+        ${stockOk ? '' : `<span class="stock-warn">⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - l.qte}</span>`}
+        </div></div></td>
+      <td class="num">${money(l.prix)}</td>
+      <td class="num">${qtyStepperHTML(l.qte, `data-idx="${i}"`)}</td>
+      <td class="num"><b>${money(l.prix * l.qte)}</b></td>
+      <td><button class="icon-btn danger" data-del="${i}">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function totalsHTML(d) {
+  const brut = d.lignes.reduce((s, l) => s + l.prix * l.qte, 0);
+  const remise = Number(d.remise) || 0;
+  const net = Math.max(0, brut - remise);
+  const verse = Number(d.verse) || 0;
+  const reste = net - verse;
+  const ruptures = checkAvailability(d.lignes);
+
+  return `
+    ${ruptures.length ? `<div style="background:rgba(245,158,11,.12);border:1px solid var(--warn);border-radius:11px;padding:12px;margin-bottom:12px">
+      <b style="color:var(--warn);display:block;margin-bottom:6px">ℹ️ Stock insuffisant — le stock passera en négatif</b>
+      ${ruptures.map(r => `<div style="font-size:12.5px;margin-top:3px">• <b>${esc(r.nom)}</b> : demandé ${r.qteDemandee}, disponible ${r.stockDispo} <span style="color:var(--danger);font-weight:800">(manque ${r.manque} → stock final ${r.stockDispo - r.qteDemandee})</span></div>`).join('')}
+      <div class="hint danger" style="margin-top:8px">⚠ La commande ne pourra pas être livrée tant que le stock de ces articles sera négatif. Réapprovisionnez-les via un bon d'achat.</div>
+    </div>` : ''}
+    <div class="totbox">
+      <div class="totrow"><span>Sous-total (${d.lignes.length} article${d.lignes.length > 1 ? 's' : ''})</span><b>${money(brut)}</b></div>
+      <div class="totrow"><span>Remise</span><b style="color:var(--danger)">− ${money(remise)}</b></div>
+      <div class="totrow big"><span>Total net</span><b>${money(net)}</b></div>
+      <div class="totrow"><span>Montant versé</span><b style="color:var(--ok)">${money(verse)}</b></div>
+      <div class="totrow"><span>Reste à payer</span><b style="color:${reste > 0 ? 'var(--danger)' : 'var(--ok)'}">${money(reste)}</b></div>
+    </div>`;
+}
+
+function bindNewOrder() {
+  const d = draft;
+
+  const pInput = $('#prodSearch'), pList = $('#prodList');
+  setupAutocomplete(pInput, pList,
+    q => state.products
+      .filter(p => (p.nom + ' ' + p.ref + ' ' + p.cat).toLowerCase().includes(q))
+      .slice(0, 8)
+      .map(p => ({
+        p,
+        html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>${esc(p.ref)} · Stock : ${p.stock}</small></div>
+               <span class="price">${money(p.prixVente)}</span>`
+      })),
+    it => {
+      const p = it.p;
+      const ex = d.lignes.find(l => l.productId === p.id);
+      if (ex) ex.qte++; else d.lignes.push({ productId: p.id, nom: p.nom, prix: p.prixVente, qte: 1 });
+      pInput.value = '';
+      refreshDraft();
+    });
+
+  const cInput = $('#f-client'), cList = $('#clientList');
+  setupAutocomplete(cInput, cList,
+    q => {
+      const list = state.clients
+        .filter(c => (c.nom + ' ' + (c.tel || '')).toLowerCase().includes(q))
+        .slice(0, 7)
+        .map(c => ({
+          c,
+          html: `<div style="width:34px;height:34px;border-radius:9px;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0">${esc(c.nom[0])}</div>
+                 <div><b>${esc(c.nom)}</b><small>${esc(c.tel || '—')} · solde ${money(clientBalance(c.id))}</small></div>`
+        }));
+      list.push({ create: q, cls: 'create', html: `＋ Créer le client « ${esc(cInput.value.trim())} »` });
+      return list;
+    },
+    it => {
+      if (it.create) {
+        const nom = cInput.value.trim();
+        const c = { id: uid(), nom, tel: '', email: '', adresse: '', note: '' };
+        state.clients.push(c); save();
+        d.clientId = c.id; d.clientNom = c.nom;
+        cInput.value = c.nom;
+        toast('Client « ' + nom + ' » créé');
+      } else {
+        d.clientId = it.c.id; d.clientNom = it.c.nom;
+        cInput.value = it.c.nom;
+      }
+      updateClientInfo();
+    });
+
+  cInput.addEventListener('input', () => { d.clientId = ''; d.clientNom = cInput.value; updateClientInfo(); });
+
+  function updateClientInfo() {
+    const info = $('#clientInfo');
+    if (!info) return;
+    if (d.clientId) {
+      const bal = clientBalance(d.clientId);
+      info.innerHTML = `Solde actuel : <b style="color:${bal > 0 ? 'var(--danger)' : 'var(--ok)'}">${money(bal)}</b> · ${state.orders.filter(o => o.clientId === d.clientId && o.type === 'vente').length} commande(s)`;
+    } else info.textContent = d.clientNom ? 'Nouveau client (sera créé à l\'enregistrement)' : '';
+  }
+  updateClientInfo();
+
+  function updateLivreHint() {
+    const hint = $('#livreHint');
+    if (!hint) return;
+    const ruptures = checkAvailability(d.lignes);
+    if (ruptures.length) {
+      hint.className = 'hint warn';
+      hint.textContent = '⚠ Stock insuffisant : la commande ne pourra pas être livrée tant que le stock sera négatif.';
+    } else {
+      hint.className = 'hint';
+      hint.textContent = '';
+    }
+  }
+
+  $('#f-vendeur').onchange = e => { d.vendeur = e.target.value; };
+  $('#f-date').onchange = e => { d.date = e.target.value; };
+  $('#f-remise').oninput = e => { d.remise = +e.target.value || 0; refreshTotals(); };
+  $('#f-verse').oninput = e => { d.verse = +e.target.value || 0; refreshTotals(); };
+  $('#f-livre').onchange = e => { d.livre = e.target.checked; updateLivreHint(); };
+  $('#f-note').oninput = e => { d.note = e.target.value; };
+
+  const linesBody = $('#linesBody');
+
+  linesBody.addEventListener('click', e => {
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      d.lignes.splice(+del.dataset.del, 1);
+      refreshDraft();
+      return;
+    }
+    const plus = e.target.closest('.qty-plus');
+    const minus = e.target.closest('.qty-minus');
+    if (plus || minus) {
+      const stepper = (plus || minus).parentElement;
+      const input = stepper.querySelector('input.qty');
+      const i = +input.dataset.idx;
+      const step = plus ? 1 : -1;
+      const current = +d.lignes[i].qte || 1;
+      const next = Math.max(1, current + step);
+      d.lignes[i].qte = next;
+      input.value = next;
+      refreshDraft();
+    }
+  });
+
+  linesBody.addEventListener('input', e => {
+    if (!e.target.classList.contains('qty')) return;
+    const i = +e.target.dataset.idx;
+    let v = parseInt(e.target.value, 10);
+    if (isNaN(v) || v < 1) v = 1;
+    if (e.target.value === '' || e.target.value === '0') return;
+    d.lignes[i].qte = v;
+    refreshTotals();
+    const row = e.target.closest('tr');
+    if (row) {
+      const cellTotal = row.querySelectorAll('td')[3];
+      if (cellTotal) cellTotal.innerHTML = `<b>${money(d.lignes[i].prix * v)}</b>`;
+      const p = state.products.find(x => x.id === d.lignes[i].productId) || {};
+      const small = row.querySelector('.prod-cell small');
+      const warn = row.querySelector('.stock-warn');
+      const stockOk = p.stock >= v;
+      const manque = stockOk ? 0 : v - p.stock;
+      if (small) small.textContent = `${p.ref || ''} · stock ${p.stock}`;
+      if (stockOk) {
+        row.classList.remove('shortage');
+        if (warn) warn.remove();
+      } else {
+        row.classList.add('shortage');
+        if (warn) {
+          warn.textContent = `⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - v}`;
+        } else {
+          const div = row.querySelector('.prod-cell div');
+          if (div) div.insertAdjacentHTML('beforeend', `<span class="stock-warn">⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - v}</span>`);
+        }
+      }
+    }
+  });
+
+  linesBody.addEventListener('blur', e => {
+    if (!e.target.classList.contains('qty')) return;
+    const i = +e.target.dataset.idx;
+    let v = parseInt(e.target.value, 10);
+    if (isNaN(v) || v < 1) v = 1;
+    d.lignes[i].qte = v;
+    e.target.value = v;
+    refreshDraft();
+  }, true);
+
+  linesBody.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.classList.contains('qty')) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  });
+
+  $('#btnReset').onclick = () => { draft = newDraft(); render(); toast('Formulaire réinitialisé'); };
+  $('#btnSaveOrder').onclick = saveOrder;
+  updateLivreHint();
+}
+
+function refreshDraft() {
+  const body = $('#linesBody');
+  if (body) body.innerHTML = linesHTML(draft);
+  const hint = $('#livreHint');
+  if (hint) {
+    const ruptures = checkAvailability(draft.lignes);
+    if (ruptures.length) {
+      hint.className = 'hint warn';
+      hint.textContent = '⚠ Stock insuffisant : la commande ne pourra pas être livrée tant que le stock sera négatif.';
+    } else {
+      hint.className = 'hint';
+      hint.textContent = '';
+    }
+  }
+  refreshTotals();
+}
+function refreshTotals() {
+  const box = $('#totalsBox');
+  if (box) box.innerHTML = totalsHTML(draft);
+}
+
+function saveOrder() {
+  const d = draft;
+  if (!d.lignes.length) return toast('Ajoutez au moins un article', 'err');
+
+  const ruptures = checkAvailability(d.lignes);
+
+  let clientId = d.clientId;
+  if (!clientId) {
+    const nom = ($('#f-client').value || '').trim();
+    if (!nom) return toast('Sélectionnez ou saisissez un client', 'err');
+    const c = { id: uid(), nom, tel: '', email: '', adresse: '', note: '' };
+    state.clients.push(c); clientId = c.id;
+  }
+
+  const order = {
+    id: uid(), type: 'vente', num: nextNum('vente'), date: d.date,
+    clientId, vendeur: d.vendeur, remise: +d.remise || 0,
+    livre: false, // on force false, sera contrôlé après décrémentation
+    dateLivraison: '', noteLivraison: '',
+    note: d.note || '', lignes: d.lignes.map(l => ({ ...l })),
+    createdAt: new Date().toISOString()
+  };
+  state.orders.push(order);
+
+  // Décrémentation du stock
+  order.lignes.forEach(l => {
+    const p = state.products.find(x => x.id === l.productId);
+    if (p) p.stock -= l.qte;
+  });
+
+  // Maintenant que le stock est décrémenté, on peut vérifier si la livraison est possible
+  const checkAfter = canBeDelivered(order);
+  const livreSouhaite = !!d.livre;
+  if (livreSouhaite && checkAfter.ok) {
+    order.livre = true;
+    order.dateLivraison = d.date;
+  } else if (livreSouhaite && !checkAfter.ok) {
+    toast('⚠ Stock négatif : la commande est enregistrée SANS livraison', 'warn');
+  }
+
+  const verse = +d.verse || 0;
+  if (verse > 0) {
+    state.payments.push({
+      id: uid(), clientId, date: d.date, montant: verse, mode: 'Espèces',
+      note: 'Versement à la commande ' + order.num,
+      allocations: [{ orderId: order.id, montant: verse }]
+    });
+  }
+
+  save();
+  if (ruptures.length) {
+    toast('Commande ' + order.num + ' enregistrée — ⚠ stock négatif, livraison bloquée', 'warn');
+  } else {
+    toast('Commande ' + order.num + ' enregistrée ✅');
+  }
+  draft = null;
+  setRoute('orders');
+}
+
+/* ========================================================================
+   3. COMMANDES
+   ======================================================================== */
+function viewOrders() {
+  const paidMap = paidByOrderMap();
+  let rows = state.orders.filter(o => o.type === 'vente');
+
+  const q = ui.orders.q.toLowerCase();
+  if (q) rows = rows.filter(o =>
+    (o.num + ' ' + clientName(o.clientId) + ' ' + o.vendeur).toLowerCase().includes(q));
+
+  if (ui.orders.filter !== 'all') {
+    rows = rows.filter(o => {
+      const st = orderStatus(o, paidMap);
+      if (ui.orders.filter === 'unpaid') return st.k === 'danger';
+      if (ui.orders.filter === 'partial') return st.k === 'warn';
+      if (ui.orders.filter === 'paid') return st.k === 'ok';
+      return true;
+    });
+  }
+  if (ui.orders.dlv === 'delivered') rows = rows.filter(o => o.livre);
+  if (ui.orders.dlv === 'pending') rows = rows.filter(o => !o.livre);
+  if (ui.orders.dlv === 'blocked') rows = rows.filter(o => !o.livre && !canBeDelivered(o).ok);
+
+  rows = applySort(rows, 'orders', {
+    num: o => o.num, date: o => o.date, client: o => clientName(o.clientId),
+    vendeur: o => o.vendeur, total: o => orderTotals(o).net,
+    paid: o => orderPaid(o.id, paidMap), reste: o => orderTotals(o).net - orderPaid(o.id, paidMap),
+    livre: o => o.livre ? 1 : 0
+  });
+
+  const nbPending = state.orders.filter(o => o.type === 'vente' && !o.livre).length;
+  const nbBlocked = state.orders.filter(o => o.type === 'vente' && !o.livre && !canBeDelivered(o).ok).length;
+
+  return `
+  <section class="card">
+    <div class="toolbar">
+      <div class="search"><input data-search="orders" value="${esc(ui.orders.q)}" placeholder="Rechercher par n°, client, vendeur..."></div>
+      <div class="chips">
+        ${[['all','Toutes'],['unpaid','Impayées'],['partial','Partielles'],['paid','Payées']]
+          .map(([k, l]) => `<button class="chip ${ui.orders.filter === k ? 'active' : ''}" onclick="ui.orders.filter='${k}';render()">${l}</button>`).join('')}
+      </div>
+      <select data-filter="orders.dlv">
+        <option value="all" ${ui.orders.dlv === 'all' ? 'selected' : ''}>Toutes livraisons</option>
+        <option value="delivered" ${ui.orders.dlv === 'delivered' ? 'selected' : ''}>✅ Livrées</option>
+        <option value="pending" ${ui.orders.dlv === 'pending' ? 'selected' : ''}>⏳ En attente (${nbPending})</option>
+        <option value="blocked" ${ui.orders.dlv === 'blocked' ? 'selected' : ''}>⛔ Bloquées stock négatif (${nbBlocked})</option>
+      </select>
+      <button class="btn primary" data-route="new-order">＋ Nouvelle commande</button>
+    </div>
+
+    <div class="tbl-wrap"><table>
+      <thead><tr>
+        ${tableHeader([
+          { key: 'num', label: 'N°' }, { key: 'date', label: 'Date' }, { key: 'client', label: 'Client' },
+          { key: 'vendeur', label: 'Vendeur' }, { key: 'total', label: 'Total net', cls: 'num' },
+          { key: 'paid', label: 'Versé', cls: 'num' }, { key: 'reste', label: 'Reste', cls: 'num' }
+        ], 'orders')}
+        <th>Paiement</th><th>Livraison</th><th style="width:180px">Actions</th>
+      </tr></thead>
+      <tbody>${rows.length ? rows.map(o => {
+        const t = orderTotals(o);
+        const paid = orderPaid(o.id, paidMap);
+        const reste = t.net - paid;
+        const st = orderStatus(o, paidMap);
+        const canDeliver = canBeDelivered(o).ok;
+        return `<tr>
+          <td><b>${esc(o.num)}</b><br><small class="muted">${o.lignes.length} art.</small></td>
+          <td>${fmtDate(o.date)}</td>
+          <td>${esc(clientName(o.clientId))}</td>
+          <td>${esc(o.vendeur || '—')}</td>
+          <td class="num"><b>${money(t.net)}</b></td>
+          <td class="num" style="color:var(--ok)">${money(paid)}</td>
+          <td class="num" style="color:${reste > 0.009 ? 'var(--danger)' : 'var(--muted)'}">${money(reste)}</td>
+          <td><span class="badge ${st.k}">${st.label}</span></td>
+          <td>${o.livre
+            ? `<span class="dlv-chip ok">✅ Livré${o.dateLivraison ? ' <small>· ' + fmtDate(o.dateLivraison) + '</small>' : ''}</span>`
+            : canDeliver
+              ? '<span class="dlv-chip pending">⏳ En attente</span>'
+              : '<span class="dlv-chip blocked">⛔ Stock négatif</span>'}</td>
+          <td style="white-space:nowrap">
+            <button class="icon-btn" title="Détails" data-act="view" data-id="${o.id}">👁</button>
+            <button class="icon-btn" title="Imprimer" data-act="print" data-id="${o.id}">🖨</button>
+            <button class="icon-btn" title="Encaisser" data-act="pay" data-id="${o.id}">💰</button>
+            <button class="icon-btn" title="État de livraison" data-act="toggle" data-id="${o.id}">🚚</button>
+            <button class="icon-btn danger" title="Supprimer" data-act="del" data-id="${o.id}">🗑</button>
+          </td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="11" class="empty">Aucune commande trouvée</td></tr>`}</tbody>
+    </table></div>
+  </section>`;
+}
+
+function bindOrders() {
+  const v = $('#view');
+  if (v.dataset.boundOrders === '1') {
+    bindQuickPrintDashboard();
+    return;
+  }
+  v.dataset.boundOrders = '1';
+  v.addEventListener('click', e => {
+    if (route !== 'orders') return;
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const id = b.dataset.id;
+    const o = state.orders.find(x => x.id === id);
+    if (!o) return;
+
+    if (b.dataset.act === 'view') orderDetailModal(o);
+    if (b.dataset.act === 'print') printOrder(o.id);
+    if (b.dataset.act === 'pay') payOrderModal(o);
+    if (b.dataset.act === 'toggle') deliveryModal(o);
+    if (b.dataset.act === 'del') {
+      if (!confirm('Supprimer la commande ' + o.num + ' ? Le stock sera restitué.')) return;
+      o.lignes.forEach(l => {
+        const p = state.products.find(x => x.id === l.productId);
+        if (p) p.stock += l.qte;
+      });
+      state.payments = state.payments.filter(p => !(p.allocations || []).some(a => a.orderId === o.id) || p.allocations.length > 1);
+      state.payments.forEach(p => { p.allocations = (p.allocations || []).filter(a => a.orderId !== o.id); });
+      state.payments = state.payments.filter(p => p.allocations.length > 0 || p.montant === 0 ? true : p.allocations.length > 0);
+      state.orders = state.orders.filter(x => x.id !== id);
+      save(); render(); toast('Commande supprimée', 'warn');
+    }
+  });
+  bindQuickPrintDashboard();
+}
+
+function bindQuickPrintDashboard() {
+  const v = $('#view');
+  if (v.dataset.boundQuickPrint === '1') return;
+  v.dataset.boundQuickPrint = '1';
+  v.addEventListener('click', e => {
+    const b = e.target.closest('[data-quickprint]');
+    if (!b) return;
+    printOrder(b.dataset.quickprint);
+  });
+}
+
+function orderDetailModal(o) {
+  const t = orderTotals(o);
+  const paidMap = paidByOrderMap();
+  const paid = orderPaid(o.id, paidMap);
+  const st = orderStatus(o, paidMap);
+  const check = canBeDelivered(o);
+
+  const payments = state.payments.filter(p => (p.allocations || []).some(a => a.orderId === o.id));
+
+  openModal(`Commande ${esc(o.num)}`, `
+    <div class="grid g2" style="margin-bottom:14px">
+      <div class="totrow"><span>Client</span><b>${esc(clientName(o.clientId))}</b></div>
+      <div class="totrow"><span>Date</span><b>${fmtDate(o.date)}</b></div>
+      <div class="totrow"><span>Vendeur</span><b>${esc(o.vendeur || '—')}</b></div>
+      <div class="totrow"><span>Paiement</span><b><span class="badge ${st.k}">${st.label}</span></b></div>
+      <div class="totrow" style="grid-column:1/-1"><span>Livraison</span><b>${o.livre
+        ? `<span class="dlv-chip ok">✅ Livré${o.dateLivraison ? ' le ' + fmtDate(o.dateLivraison) : ''}</span>`
+        : check.ok
+          ? '<span class="dlv-chip pending">⏳ En attente</span>'
+          : '<span class="dlv-chip blocked">⛔ Stock négatif — livraison bloquée</span>'}</b></div>
+      ${!o.livre && !check.ok ? `<div class="totrow" style="grid-column:1/-1;background:rgba(239,68,68,.08);padding:10px;border-radius:10px">
+        <span style="color:var(--danger);font-weight:700">Articles en stock négatif :</span>
+        <b style="color:var(--danger);text-align:right">${check.blockers.map(r => `${esc(r.nom)} (${r.stockActuel})`).join(', ')}</b>
+      </div>` : ''}
+      ${o.noteLivraison ? `<div class="totrow" style="grid-column:1/-1"><span>Note livraison</span><b>${esc(o.noteLivraison)}</b></div>` : ''}
+    </div>
+
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Article</th><th class="num">P.U.</th><th class="num">Qté</th><th class="num">Total</th></tr></thead>
+      <tbody>${o.lignes.map(l => {
+        const p = state.products.find(x => x.id === l.productId) || {};
+        return `<tr><td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>${esc(p.ref || '')}</small></div></div></td>
+        <td class="num">${money(l.prix)}</td><td class="num">${l.qte}</td><td class="num"><b>${money(l.prix * l.qte)}</b></td></tr>`;
+      }).join('')}</tbody>
+    </table></div>
+
+    <div class="totbox">
+      <div class="totrow"><span>Sous-total</span><b>${money(t.brut)}</b></div>
+      <div class="totrow"><span>Remise</span><b style="color:var(--danger)">− ${money(t.remise)}</b></div>
+      <div class="totrow big"><span>Total net</span><b>${money(t.net)}</b></div>
+      <div class="totrow"><span>Total versé</span><b style="color:var(--ok)">${money(paid)}</b></div>
+      <div class="totrow"><span>Reste à payer</span><b style="color:${t.net - paid > 0.009 ? 'var(--danger)' : 'var(--ok)'}">${money(t.net - paid)}</b></div>
+    </div>
+
+    ${payments.length ? `<h4 style="margin:16px 0 8px">Versements liés</h4>
+      <ul class="list-clean">${payments.map(p => {
+        const a = p.allocations.find(x => x.orderId === o.id);
+        return `<li><span>${fmtDate(p.date)} · ${esc(p.mode)}</span><b>${money(a ? a.montant : p.montant)}</b></li>`;
+      }).join('')}</ul>` : ''}
+
+    ${o.note ? `<h4 style="margin:16px 0 8px">Note</h4><p class="muted" style="margin:0">${esc(o.note)}</p>` : ''}
+  `, `<button class="btn ghost" data-close>Fermer</button>
+      <button class="btn" id="dlgDelivery">🚚 Livraison</button>
+      <button class="btn" id="dlgPrint">🖨 Imprimer</button>
+      <button class="btn primary" id="dlgPay">💰 Encaisser</button>`);
+
+  $('#dlgPay').onclick = () => { closeModal(); setTimeout(() => payOrderModal(o), 200); };
+  $('#dlgPrint').onclick = () => printOrder(o.id);
+  $('#dlgDelivery').onclick = () => { closeModal(); setTimeout(() => deliveryModal(o), 200); };
+}
+
+function payOrderModal(o) {
+  const t = orderTotals(o);
+  const paid = orderPaid(o.id);
+  const reste = t.net - paid;
+
+  openModal(`Encaissement — ${esc(o.num)}`, `
+    <div class="totbox" style="margin-top:0;margin-bottom:14px">
+      <div class="totrow"><span>Total net</span><b>${money(t.net)}</b></div>
+      <div class="totrow"><span>Déjà versé</span><b style="color:var(--ok)">${money(paid)}</b></div>
+      <div class="totrow big"><span>Reste à payer</span><b>${money(reste)}</b></div>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Montant à encaisser</label><input type="number" id="pay-m" step="0.01" value="${reste > 0 ? reste.toFixed(2) : ''}"></div>
+      <div class="field"><label>Date</label><input type="date" id="pay-d" value="${todayISO()}"></div>
+      <div class="field"><label>Mode de paiement</label>
+        <select id="pay-mode"><option>Espèces</option><option>Chèque</option><option>Virement</option><option>Traite</option><option>Autre</option></select>
+      </div>
+      <div class="field"><label>Note</label><input id="pay-note" placeholder="Référence, remarque..."></div>
+    </div>
+  `, `<button class="btn ghost" data-close>Annuler</button><button class="btn ok" id="pay-save">✅ Valider</button>`);
+
+  $('#pay-save').onclick = () => {
+    const m = +$('#pay-m').value || 0;
+    if (m <= 0) return toast('Montant invalide', 'err');
+    state.payments.push({
+      id: uid(), clientId: o.clientId, date: $('#pay-d').value || todayISO(),
+      montant: m, mode: $('#pay-mode').value, note: $('#pay-note').value,
+      allocations: [{ orderId: o.id, montant: m }]
+    });
+    save(); closeModal(); render();
+    toast('Encaissement de ' + money(m) + ' enregistré');
+  };
+}
+
+/* ========================================================================
+   4. BONS D'ACHAT
+   ======================================================================== */
+let purchaseDraft = null;
+function newPurchaseDraft() {
+  return { fournisseur: '', date: todayISO(), lignes: [], note: '', livre: false };
+}
+
+function viewPurchases() {
+  if (!purchaseDraft) purchaseDraft = newPurchaseDraft();
+  const d = purchaseDraft;
+
+  let rows = state.orders.filter(o => o.type === 'achat');
+  const q = ui.purchases.q.toLowerCase();
+  if (q) rows = rows.filter(o => (o.num + ' ' + (o.fournisseur || '')).toLowerCase().includes(q));
+  if (ui.purchases.dlv === 'delivered') rows = rows.filter(o => o.livre);
+  if (ui.purchases.dlv === 'pending') rows = rows.filter(o => !o.livre);
+
+  rows = applySort(rows, 'purchases', {
+    num: o => o.num, date: o => o.date, fournisseur: o => o.fournisseur,
+    total: o => orderTotals(o).net, livre: o => o.livre ? 1 : 0
+  });
+
+  const totalAchats = state.orders.filter(o => o.type === 'achat').reduce((s, o) => s + orderTotals(o).net, 0);
+  const nbPending = state.orders.filter(o => o.type === 'achat' && !o.livre).length;
+
+  return `
+  <div class="split">
+    <section class="card">
+      <div class="toolbar">
+        <div class="search"><input data-search="purchases" value="${esc(ui.purchases.q)}" placeholder="Rechercher un bon d'achat..."></div>
+        <select data-filter="purchases.dlv">
+          <option value="all" ${ui.purchases.dlv === 'all' ? 'selected' : ''}>Toutes livraisons</option>
+          <option value="delivered" ${ui.purchases.dlv === 'delivered' ? 'selected' : ''}>✅ Reçus</option>
+          <option value="pending" ${ui.purchases.dlv === 'pending' ? 'selected' : ''}>⏳ En attente (${nbPending})</option>
+        </select>
+        <span class="badge info">Total achats : ${money(totalAchats)}</span>
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr>${tableHeader([
+          { key: 'num', label: 'N°' }, { key: 'date', label: 'Date' },
+          { key: 'fournisseur', label: 'Fournisseur' }, { key: 'total', label: 'Montant', cls: 'num' },
+          { key: 'livre', label: 'Livraison' }
+        ], 'purchases')}<th>Articles</th><th style="width:140px">Actions</th></tr></thead>
+        <tbody>${rows.length ? rows.map(o => `<tr>
+          <td><b>${esc(o.num)}</b></td>
+          <td>${fmtDate(o.date)}</td>
+          <td>${esc(o.fournisseur || '—')}</td>
+          <td class="num"><b>${money(orderTotals(o).net)}</b></td>
+          <td>${o.livre
+            ? `<span class="dlv-chip ok">✅ Reçu${o.dateLivraison ? ' <small>· ' + fmtDate(o.dateLivraison) + '</small>' : ''}</span>`
+            : '<span class="dlv-chip pending">⏳ En attente</span>'}</td>
+          <td>${o.lignes.length}</td>
+          <td style="white-space:nowrap">
+            <button class="icon-btn" title="Imprimer" data-pprint="${o.id}">🖨</button>
+            <button class="icon-btn" title="État livraison" data-pdlv="${o.id}">🚚</button>
+            <button class="icon-btn danger" title="Supprimer" data-delpur="${o.id}">🗑</button>
+          </td>
+        </tr>`).join('') : `<tr><td colspan="7" class="empty">Aucun bon d'achat</td></tr>`}</tbody>
+      </table></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="dot"></span>Nouveau bon d'achat</h2>
+      <div class="form-grid" style="grid-template-columns:1fr">
+        <div class="field ac-wrap">
+          <label>Fournisseur</label>
+          <input id="pur-four" value="${esc(d.fournisseur)}" autocomplete="off" placeholder="Rechercher ou créer un fournisseur...">
+          <div class="ac-list" id="pur-four-ac"></div>
+          <div class="hint">💡 Tapez pour rechercher. Une option « + Créer » apparaît si le nom est nouveau.</div>
+        </div>
+        <div class="field"><label>Date</label><input type="date" id="pur-date" value="${d.date}"></div>
+        <div class="field ac-wrap">
+          <label>Ajouter un article</label>
+          <input id="pur-prod" placeholder="Rechercher un article..." autocomplete="off">
+          <div class="ac-list" id="pur-list"></div>
+        </div>
+        <div class="field">
+          <label>Livraison</label>
+          <label class="switch"><input type="checkbox" id="pur-livre" ${d.livre ? 'checked' : ''}><span></span> Marchandise reçue (ajoute au stock)</label>
+          <div class="hint">Si décoché, le stock ne sera pas incrémenté à l'enregistrement.</div>
+        </div>
+        <div class="field"><label>Note</label><textarea id="pur-note">${esc(d.note)}</textarea></div>
+      </div>
+
+      <div class="tbl-wrap" style="margin-top:12px"><table>
+        <thead><tr><th>Article</th><th class="num" style="width:120px">Qté</th><th class="num">Total</th><th style="width:40px"></th></tr></thead>
+        <tbody id="purLines">${purchaseLinesHTML(d)}</tbody>
+      </table></div>
+
+      <div class="totbox">
+        <div class="totrow big"><span>Total du bon</span><b>${money(d.lignes.reduce((s, l) => s + l.prix * l.qte, 0))}</b></div>
+      </div>
+      <button class="btn primary w100" id="pur-save" style="margin-top:12px">💾 Enregistrer le bon d'achat</button>
+    </section>
+  </div>`;
+}
+
+function purchaseLinesHTML(d) {
+  if (!d.lignes.length) return `<tr><td colspan="4" class="empty">Aucun article</td></tr>`;
+  return d.lignes.map((l, i) => {
+    const p = state.products.find(x => x.id === l.productId) || {};
+    return `<tr>
+      <td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>${esc(p.ref || '')}</small></div></div></td>
+      <td class="num">${qtyStepperHTML(l.qte, `data-pidx="${i}"`)}</td>
+      <td class="num"><b>${money(l.prix * l.qte)}</b></td>
+      <td><button class="icon-btn danger" data-pdel="${i}">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function bindPurchases() {
+  const d = purchaseDraft;
+
+  const fInput = $('#pur-four'), fList = $('#pur-four-ac');
+  setupAutocomplete(fInput, fList,
+    q => {
+      const list = (state.suppliers || [])
+        .filter(s => (s.nom || '').toLowerCase().includes(q))
+        .slice(0, 8)
+        .map(s => ({
+          s,
+          html: `<span style="font-size:16px">🏭</span>
+                 <div><b>${esc(s.nom)}</b><small>${esc(s.tel || '')}${s.adresse ? ' · ' + esc(s.adresse) : ''}</small></div>`
+        }));
+      const nom = fInput.value.trim();
+      if (nom && !(state.suppliers || []).some(s => s.nom.toLowerCase() === nom.toLowerCase())) {
+        list.push({
+          create: nom, cls: 'create',
+          html: `＋ Créer le fournisseur « ${esc(nom)} »`
+        });
+      }
+      return list;
+    },
+    it => {
+      if (it.create) {
+        const nom = it.create;
+        const nouveau = { id: uid(), nom, tel: '', email: '', adresse: '' };
+        state.suppliers = state.suppliers || [];
+        state.suppliers.push(nouveau);
+        save();
+        fInput.value = nom;
+        d.fournisseur = nom;
+        toast('Fournisseur « ' + nom + ' » créé');
+      } else {
+        fInput.value = it.s.nom;
+        d.fournisseur = it.s.nom;
+      }
+    });
+
+  fInput.addEventListener('input', () => { d.fournisseur = fInput.value; });
+
+  const pInput = $('#pur-prod'), pList = $('#pur-list');
+  setupAutocomplete(pInput, pList,
+    q => state.products.filter(p => (p.nom + ' ' + p.ref).toLowerCase().includes(q)).slice(0, 8)
+      .map(p => ({ p, html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>${esc(p.ref)} · stock ${p.stock}</small></div><span class="price">${money(p.prixAchat)}</span>` })),
+    it => {
+      const ex = d.lignes.find(l => l.productId === it.p.id);
+      if (ex) ex.qte++; else d.lignes.push({ productId: it.p.id, nom: it.p.nom, prix: it.p.prixAchat, qte: 1 });
+      pInput.value = '';
+      $('#purLines').innerHTML = purchaseLinesHTML(d);
+      render();
+    });
+
+  $('#pur-date').onchange = e => { d.date = e.target.value; };
+  $('#pur-note').oninput = e => { d.note = e.target.value; };
+  $('#pur-livre').onchange = e => { d.livre = e.target.checked; };
+
+  const purLines = $('#purLines');
+
+  purLines.addEventListener('click', e => {
+    const del = e.target.closest('[data-pdel]');
+    if (del) {
+      d.lignes.splice(+del.dataset.pdel, 1);
+      render();
+      return;
+    }
+    const plus = e.target.closest('.qty-plus');
+    const minus = e.target.closest('.qty-minus');
+    if (plus || minus) {
+      const stepper = (plus || minus).parentElement;
+      const input = stepper.querySelector('input.qty');
+      const i = +input.dataset.pidx;
+      const step = plus ? 1 : -1;
+      const current = +d.lignes[i].qte || 1;
+      const next = Math.max(1, current + step);
+      d.lignes[i].qte = next;
+      input.value = next;
+      $('#purLines').innerHTML = purchaseLinesHTML(d);
+      render();
+    }
+  });
+
+  purLines.addEventListener('input', e => {
+    if (!e.target.classList.contains('qty')) return;
+    const i = +e.target.dataset.pidx;
+    let v = parseInt(e.target.value, 10);
+    if (isNaN(v) || v < 1) v = 1;
+    if (e.target.value === '' || e.target.value === '0') return;
+    d.lignes[i].qte = v;
+    const row = e.target.closest('tr');
+    if (row) {
+      const totalCell = row.querySelectorAll('td')[2];
+      if (totalCell) totalCell.innerHTML = `<b>${money(d.lignes[i].prix * v)}</b>`;
+    }
+  });
+
+  purLines.addEventListener('blur', e => {
+    if (!e.target.classList.contains('qty')) return;
+    const i = +e.target.dataset.pidx;
+    let v = parseInt(e.target.value, 10);
+    if (isNaN(v) || v < 1) v = 1;
+    d.lignes[i].qte = v;
+    e.target.value = v;
+    $('#purLines').innerHTML = purchaseLinesHTML(d);
+    render();
+  }, true);
+
+  purLines.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.classList.contains('qty')) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  });
+
+  $('#pur-save').onclick = () => {
+    if (!d.lignes.length) return toast('Ajoutez au moins un article', 'err');
+    const nomFour = (fInput.value || '').trim();
+    if (!nomFour) return toast('Indiquez le fournisseur', 'err');
+    d.fournisseur = nomFour;
+
+    state.suppliers = state.suppliers || [];
+    if (!state.suppliers.some(s => s.nom.toLowerCase() === nomFour.toLowerCase())) {
+      state.suppliers.push({ id: uid(), nom: nomFour, tel: '', email: '', adresse: '' });
+    }
+
+    const o = {
+      id: uid(), type: 'achat', num: nextNum('achat'), date: d.date,
+      fournisseur: nomFour, note: d.note,
+      livre: !!d.livre, dateLivraison: d.livre ? d.date : '', noteLivraison: '',
+      lignes: d.lignes.map(l => ({ ...l }))
+    };
+    state.orders.push(o);
+    if (o.livre) {
+      o.lignes.forEach(l => {
+        const p = state.products.find(x => x.id === l.productId);
+        if (p) p.stock += l.qte;
+      });
+    }
+    save();
+    purchaseDraft = null;
+    toast('Bon d\'achat ' + o.num + ' enregistré' + (o.livre ? ', stock mis à jour' : ' (en attente de réception)'));
+    render();
+  };
+
+  $$('[data-pprint]').forEach(b => b.onclick = () => printOrder(b.dataset.pprint));
+  $$('[data-pdlv]').forEach(b => b.onclick = () => {
+    const o = state.orders.find(x => x.id === b.dataset.pdlv);
+    if (o) deliveryModal(o);
+  });
+  $$('[data-delpur]').forEach(b => b.onclick = () => {
+    if (!confirm('Supprimer ce bon d\'achat ?')) return;
+    const o = state.orders.find(x => x.id === b.dataset.delpur);
+    if (o.livre) {
+      o.lignes.forEach(l => {
+        const p = state.products.find(x => x.id === l.productId);
+        if (p) p.stock -= l.qte;
+      });
+    }
+    state.orders = state.orders.filter(x => x.id !== o.id);
+    save(); render(); toast('Bon d\'achat supprimé', 'warn');
+  });
+}
+
+/* ========================================================================
+   5. STOCK
+   ======================================================================== */
+function viewStock() {
+  const cats = allCategories();
+  let rows = state.products.slice();
+  const q = ui.stock.q.toLowerCase();
+  if (q) rows = rows.filter(p => (p.nom + ' ' + p.ref + ' ' + p.cat).toLowerCase().includes(q));
+  if (ui.stock.cat !== 'all') rows = rows.filter(p => p.cat === ui.stock.cat);
+
+  rows = applySort(rows, 'stock', {
+    nom: p => p.nom, ref: p => p.ref, cat: p => p.cat,
+    prixAchat: p => p.prixAchat, prixVente: p => p.prixVente,
+    stock: p => p.stock, valeur: p => p.stock * p.prixAchat
+  });
+
+  const valTotale = state.products.reduce((s, p) => s + p.stock * p.prixAchat, 0);
+  const nbNegatifs = state.products.filter(p => p.stock < 0).length;
+
+  return `
+  <section class="card">
+    <div class="toolbar">
+      <div class="search"><input data-search="stock" value="${esc(ui.stock.q)}" placeholder="Rechercher un article, une référence..."></div>
+      <select data-filter="stock.cat">
+        <option value="all">Toutes les catégories</option>
+        ${cats.map(c => `<option ${ui.stock.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+      </select>
+      <span class="badge info">Valeur stock : ${money(valTotale)}</span>
+      ${nbNegatifs ? `<span class="badge danger">⛔ ${nbNegatifs} article(s) en stock négatif</span>` : ''}
+      <button class="btn primary" id="btnNewProd">＋ Nouvel article</button>
+    </div>
+
+    <div class="tbl-wrap"><table>
+      <thead><tr>
+        ${tableHeader([
+          { key: 'nom', label: 'Article' }, { key: 'ref', label: 'Réf.' }, { key: 'cat', label: 'Catégorie' },
+          { key: 'prixAchat', label: 'P. achat', cls: 'num' }, { key: 'prixVente', label: 'P. vente', cls: 'num' },
+          { key: 'stock', label: 'Stock', cls: 'num' }, { key: 'valeur', label: 'Valeur', cls: 'num' }
+        ], 'stock')}
+        <th>État</th><th style="width:130px">Actions</th>
+      </tr></thead>
+      <tbody>${rows.length ? rows.map(p => {
+        const alerte = p.stock <= p.stockMin;
+        return `<tr>
+          <td><div class="prod-cell" data-proddetail="${p.id}" title="Voir le détail">
+            <img src="${p.image}"><div><b>${esc(p.nom)}</b><small>${esc(p.desc || 'Cliquer pour le détail')}</small></div>
+          </div></td>
+          <td>${esc(p.ref)}</td>
+          <td><span class="badge muted">${esc(p.cat)}</span></td>
+          <td class="num">${money(p.prixAchat)}</td>
+          <td class="num"><b>${money(p.prixVente)}</b></td>
+          <td class="num"><b class="${p.stock < 0 ? 'stock-neg' : ''}">${p.stock}</b><br><small class="muted">seuil ${p.stockMin}</small></td>
+          <td class="num">${money(p.stock * p.prixAchat)}</td>
+          <td>${p.stock < 0
+            ? '<span class="badge danger">⛔ Négatif</span>'
+            : p.stock === 0
+              ? '<span class="badge danger">Rupture</span>'
+              : alerte
+                ? '<span class="badge warn">Bas</span>'
+                : '<span class="badge ok">OK</span>'}</td>
+          <td style="white-space:nowrap">
+            <button class="icon-btn" title="Voir détail" data-proddetail="${p.id}">👁</button>
+            <button class="icon-btn" title="Modifier" data-edit="${p.id}">✏️</button>
+            <button class="icon-btn" title="Entrée de stock" data-restock="${p.id}">📥</button>
+            <button class="icon-btn danger" title="Supprimer" data-delprod="${p.id}">🗑</button>
+          </td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="9" class="empty">Aucun article</td></tr>`}</tbody>
+    </table></div>
+  </section>`;
+}
+
+function bindStock() {
+  $('#btnNewProd').onclick = () => productModal();
+  $$('[data-edit]').forEach(b => b.onclick = e => { e.stopPropagation(); productModal(b.dataset.edit); });
+  $$('[data-proddetail]').forEach(b => b.onclick = e => {
+    const id = b.dataset.proddetail;
+    if (!id) return;
+    productDetailModal(id);
+  });
+  $$('[data-delprod]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    if (!confirm('Supprimer cet article ?')) return;
+    state.products = state.products.filter(p => p.id !== b.dataset.delprod);
+    save(); render(); toast('Article supprimé', 'warn');
+  });
+  $$('[data-restock]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const p = state.products.find(x => x.id === b.dataset.restock);
+    const qte = prompt(`Quantité à ajouter au stock de « ${p.nom} » (stock actuel : ${p.stock}) :`, '10');
+    if (qte === null) return;
+    const n = parseInt(qte, 10);
+    if (isNaN(n) || n <= 0) return toast('Quantité invalide', 'err');
+    p.stock += n; save(); render(); toast(`+${n} unités ajoutées à « ${p.nom} »`);
+  });
+}
+
+function productDetailModal(id) {
+  const p = state.products.find(x => x.id === id);
+  if (!p) return;
+  const alerte = p.stock <= p.stockMin;
+  const margeUnit = p.prixVente - p.prixAchat;
+  const margePct = p.prixAchat > 0 ? (margeUnit / p.prixAchat) * 100 : 0;
+
+  let qteVendue = 0, caArticle = 0;
+  state.orders.filter(o => o.type === 'vente').forEach(o => o.lignes.forEach(l => {
+    if (l.productId === p.id) { qteVendue += l.qte; caArticle += l.prix * l.qte; }
+  }));
+
+  openModal(`Fiche article`, `
+    <div class="prod-detail">
+      <img src="${p.image}" alt="${esc(p.nom)}" class="thumb-hero">
+      <div class="prod-detail-info">
+        <h2 style="font-size:17px;margin:0">${esc(p.nom)}</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+          <span class="badge info">${esc(p.ref)}</span>
+          <span class="badge muted">${esc(p.cat)}</span>
+          ${p.stock < 0 ? '<span class="badge danger">⛔ Stock négatif</span>'
+            : p.stock === 0 ? '<span class="badge danger">Rupture</span>'
+            : alerte ? '<span class="badge warn">Stock bas</span>' : '<span class="badge ok">En stock</span>'}
+        </div>
+        ${p.desc ? `<p class="muted" style="margin:0;font-size:12.5px">${esc(p.desc)}</p>` : ''}
+        <div class="detail-row"><span>Prix d'achat</span><b>${money(p.prixAchat)}</b></div>
+        <div class="detail-row"><span>Prix de vente</span><b>${money(p.prixVente)}</b></div>
+        <div class="detail-row"><span>Marge unitaire</span><b style="color:var(--ok)">${money(margeUnit)} (${margePct.toFixed(1)}%)</b></div>
+        <div class="detail-row"><span>Stock actuel</span><b class="${p.stock < 0 ? 'stock-neg' : ''}">${p.stock} unité(s)</b></div>
+        ${p.stock < 0 ? `<div class="detail-row" style="background:rgba(239,68,68,.1)"><span style="color:var(--danger)">⚠ Manque à combler</span><b style="color:var(--danger)">${Math.abs(p.stock)} unité(s)</b></div>` : ''}
+        <div class="detail-row"><span>Seuil d'alerte</span><b>${p.stockMin}</b></div>
+        <div class="detail-row"><span>Valeur en stock</span><b>${money(p.stock * p.prixAchat)}</b></div>
+        <div class="detail-row"><span>Qté vendue (total)</span><b>${qteVendue}</b></div>
+        <div class="detail-row"><span>CA généré (total)</span><b>${money(caArticle)}</b></div>
+      </div>
+    </div>
+  `, `<button class="btn ghost" data-close>Fermer</button>
+      <button class="btn" id="dRestock">📥 Entrée de stock</button>
+      <button class="btn primary" id="dEdit">✏️ Modifier</button>`);
+
+  $('#dEdit').onclick = () => { closeModal(); setTimeout(() => productModal(p.id), 180); };
+  $('#dRestock').onclick = () => {
+    const qte = prompt(`Quantité à ajouter au stock de « ${p.nom} » (stock actuel : ${p.stock}) :`, '10');
+    if (qte === null) return;
+    const n = parseInt(qte, 10);
+    if (isNaN(n) || n <= 0) return toast('Quantité invalide', 'err');
+    p.stock += n; save(); closeModal(); render();
+    toast(`+${n} unités ajoutées à « ${p.nom} »`);
+  };
+}
+
+function productModal(id) {
+  const p = id
+    ? state.products.find(x => x.id === id)
+    : { id: null, ref: '', nom: '', cat: '', prixAchat: 0, prixVente: 0, stock: 0, stockMin: 0, image: placeholder('?', 210), desc: '' };
+  let img = p.image;
+
+  openModal(id ? 'Modifier l\'article' : 'Nouvel article', `
+    <div class="form-grid">
+      <div class="field ac-wrap col-span">
+        <label>Nom de l'article</label>
+        <input id="p-nom" value="${esc(p.nom)}" autocomplete="off" placeholder="Saisir ou rechercher un article existant...">
+        <div class="ac-list" id="p-nom-ac"></div>
+        <div class="hint">💡 Tapez pour rechercher. Choisir un article existant pré-remplit les autres champs.</div>
+      </div>
+      <div class="field"><label>Référence</label><input id="p-ref" value="${esc(p.ref)}"></div>
+      <div class="field ac-wrap">
+        <label>Catégorie</label>
+        <input id="p-cat" value="${esc(p.cat)}" autocomplete="off" placeholder="Choisir ou créer une catégorie...">
+        <div class="ac-list" id="p-cat-ac"></div>
+      </div>
+      <div class="field"><label>Prix d'achat</label><input type="number" id="p-pa" value="${p.prixAchat}"></div>
+      <div class="field"><label>Prix de vente</label><input type="number" id="p-pv" value="${p.prixVente}"></div>
+      <div class="field"><label>Quantité en stock</label><input type="number" id="p-st" value="${p.stock}"><div class="hint">Le stock peut être négatif pour indiquer un manque.</div></div>
+      <div class="field"><label>Seuil d'alerte</label><input type="number" id="p-sm" value="${p.stockMin}"></div>
+      <div class="field col-span"><label>Photo de l'article</label>
+        <div class="img-row">
+          <img id="p-prev" src="${img}" class="thumb-lg">
+          <div style="flex:1">
+            <input type="file" id="p-file" accept="image/*">
+            <input id="p-url" placeholder="ou collez une URL d'image" style="margin-top:7px;width:100%;padding:9px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
+          </div>
+        </div>
+      </div>
+      <div class="field col-span"><label>Description</label><textarea id="p-desc">${esc(p.desc)}</textarea></div>
+    </div>
+  `, `<button class="btn ghost" data-close>Annuler</button><button class="btn primary" id="p-save">Enregistrer</button>`);
+
+  const nomInput = $('#p-nom'), nomList = $('#p-nom-ac');
+  setupAutocomplete(nomInput, nomList,
+    q => state.products
+      .filter(x => x.id !== id)
+      .filter(x => (x.nom + ' ' + x.ref).toLowerCase().includes(q))
+      .slice(0, 8)
+      .map(x => ({
+        x,
+        html: `<img src="${x.image}">
+               <div><b>${esc(x.nom)}</b><small>${esc(x.ref)} · ${esc(x.cat)} · stock ${x.stock}</small></div>
+               <span class="price">${money(x.prixVente)}</span>`
+      })),
+    it => {
+      const x = it.x;
+      nomInput.value = x.nom;
+      $('#p-ref').value = x.ref || '';
+      $('#p-cat').value = x.cat || '';
+      $('#p-pa').value = x.prixAchat ?? 0;
+      $('#p-pv').value = x.prixVente ?? 0;
+      $('#p-st').value = x.stock ?? 0;
+      $('#p-sm').value = x.stockMin ?? 0;
+      $('#p-desc').value = x.desc || '';
+      img = x.image;
+      $('#p-prev').src = img;
+      toast('Champs pré-remplis depuis « ' + x.nom + ' »');
+    });
+
+  const catInput = $('#p-cat'), catList = $('#p-cat-ac');
+  setupAutocomplete(catInput, catList,
+    q => {
+      const list = allCategories()
+        .filter(c => c.toLowerCase().includes(q))
+        .slice(0, 8)
+        .map(c => ({ c, html: `<span style="font-size:15px">🏷️</span><div><b>${esc(c)}</b><small>Catégorie existante</small></div>` }));
+      list.push({
+        create: q, cls: 'create',
+        html: `＋ Créer la catégorie « ${esc(catInput.value.trim())} »`
+      });
+      return list;
+    },
+    it => {
+      if (it.create) {
+        catInput.value = catInput.value.trim();
+        toast('Nouvelle catégorie : « ' + catInput.value + ' »');
+      } else {
+        catInput.value = it.c;
+      }
+    });
+
+  $('#p-file').onchange = e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => { img = ev.target.result; $('#p-prev').src = img; };
+    r.readAsDataURL(f);
+  };
+  $('#p-url').onchange = e => {
+    if (e.target.value.trim()) { img = e.target.value.trim(); $('#p-prev').src = img; }
+  };
+
+  $('#p-save').onclick = () => {
+    const nom = $('#p-nom').value.trim();
+    if (!nom) return toast('Le nom est obligatoire', 'err');
+    const data = {
+      ref: $('#p-ref').value.trim() || 'REF-' + uid().slice(0, 4).toUpperCase(),
+      nom,
+      cat: $('#p-cat').value.trim() || 'Divers',
+      prixAchat: +$('#p-pa').value || 0,
+      prixVente: +$('#p-pv').value || 0,
+      stock: +$('#p-st').value || 0,
+      stockMin: +$('#p-sm').value || 0,
+      image: img || placeholder(nom, 210),
+      desc: $('#p-desc').value.trim()
+    };
+    if (id) Object.assign(p, data);
+    else state.products.push({ id: uid(), ...data });
+    save(); closeModal(); render();
+    toast(id ? 'Article modifié' : 'Article créé');
+  };
+}
+
+/* ========================================================================
+   6. CLIENTS
+   ======================================================================== */
+function viewClients() {
+  const paidMap = paidByOrderMap();
+  let rows = state.clients.slice();
+  const q = ui.clients.q.toLowerCase();
+  if (q) rows = rows.filter(c => (c.nom + ' ' + (c.tel || '') + ' ' + (c.adresse || '')).toLowerCase().includes(q));
+
+  rows = applySort(rows, 'clients', {
+    nom: c => c.nom, tel: c => c.tel || '',
+    nb: c => state.orders.filter(o => o.clientId === c.id && o.type === 'vente').length,
+    due: c => clientDue(c.id),
+    paid: c => state.payments.filter(p => p.clientId === c.id).reduce((s, p) => s + p.montant, 0),
+    solde: c => clientBalance(c.id)
+  });
+
+  const totalCreances = state.clients.reduce((s, c) => s + Math.max(0, clientBalance(c.id)), 0);
+
+  return `
+  <section class="card">
+    <div class="toolbar">
+      <div class="search"><input data-search="clients" value="${esc(ui.clients.q)}" placeholder="Rechercher un client, un téléphone..."></div>
+      <span class="badge danger">Créances totales : ${money(totalCreances)}</span>
+      <button class="btn primary" id="btnNewClient">＋ Nouveau client</button>
+    </div>
+
+    <div class="tbl-wrap"><table>
+      <thead><tr>
+        ${tableHeader([
+          { key: 'nom', label: 'Client' }, { key: 'tel', label: 'Téléphone' },
+          { key: 'nb', label: 'Cmds', cls: 'num' }, { key: 'due', label: 'Total achats', cls: 'num' },
+          { key: 'paid', label: 'Total versé', cls: 'num' }, { key: 'solde', label: 'Solde dû', cls: 'num' }
+        ], 'clients')}
+        <th>État</th><th style="width:150px">Actions</th>
+      </tr></thead>
+      <tbody>${rows.length ? rows.map(c => {
+        const due = clientDue(c.id);
+        const paid = state.payments.filter(p => p.clientId === c.id).reduce((s, p) => s + p.montant, 0);
+        const solde = due - paid;
+        const nb = state.orders.filter(o => o.clientId === c.id && o.type === 'vente').length;
+        return `<tr>
+          <td><div class="prod-cell">
+            <div style="width:38px;height:38px;border-radius:9px;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:800">${esc(c.nom[0])}</div>
+            <div><b>${esc(c.nom)}</b><small>${esc(c.adresse || '')}</small></div>
+          </div></td>
+          <td>${esc(c.tel || '—')}</td>
+          <td class="num">${nb}</td>
+          <td class="num">${money(due)}</td>
+          <td class="num" style="color:var(--ok)">${money(paid)}</td>
+          <td class="num"><b style="color:${solde > 0.009 ? 'var(--danger)' : 'var(--ok)'}">${money(solde)}</b></td>
+          <td>${solde > 0.009 ? '<span class="badge danger">Doit payer</span>' : '<span class="badge ok">À jour</span>'}</td>
+          <td style="white-space:nowrap">
+            <button class="icon-btn" title="Modifier" data-cedit="${c.id}">✏️</button>
+            <button class="icon-btn" title="Règlement global" data-cpay="${c.id}">💰</button>
+            <button class="icon-btn" title="Historique" data-chist="${c.id}">🧾</button>
+            <button class="icon-btn danger" title="Supprimer" data-cdel="${c.id}">🗑</button>
+          </td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="9" class="empty">Aucun client</td></tr>`}</tbody>
+    </table></div>
+  </section>`;
+}
+
+function bindClients() {
+  $('#btnNewClient').onclick = () => clientModal();
+  $$('[data-cedit]').forEach(b => b.onclick = () => clientModal(b.dataset.cedit));
+  $$('[data-cpay]').forEach(b => b.onclick = () => globalPayModal(b.dataset.cpay));
+  $$('[data-chist]').forEach(b => b.onclick = () => clientHistoryModal(b.dataset.chist));
+  $$('[data-cdel]').forEach(b => b.onclick = () => {
+    if (!confirm('Supprimer ce client ? (ses commandes seront conservées)')) return;
+    state.clients = state.clients.filter(c => c.id !== b.dataset.cdel);
+    save(); render(); toast('Client supprimé', 'warn');
+  });
+}
+
+function clientModal(id) {
+  const c = id ? state.clients.find(x => x.id === id) : { id: null, nom: '', tel: '', email: '', adresse: '', note: '' };
+  openModal(id ? 'Modifier le client' : 'Nouveau client', `
+    <div class="form-grid">
+      <div class="field col-span"><label>Nom / Raison sociale</label><input id="c-nom" value="${esc(c.nom)}"></div>
+      <div class="field"><label>Téléphone</label><input id="c-tel" value="${esc(c.tel)}"></div>
+      <div class="field"><label>Email</label><input id="c-email" value="${esc(c.email)}"></div>
+      <div class="field col-span"><label>Adresse</label><input id="c-adr" value="${esc(c.adresse)}"></div>
+      <div class="field col-span"><label>Note</label><textarea id="c-note">${esc(c.note)}</textarea></div>
+    </div>
+  `, `<button class="btn ghost" data-close>Annuler</button><button class="btn primary" id="c-save">Enregistrer</button>`);
+
+  $('#c-save').onclick = () => {
+    const nom = $('#c-nom').value.trim();
+    if (!nom) return toast('Le nom est obligatoire', 'err');
+    const data = { nom, tel: $('#c-tel').value.trim(), email: $('#c-email').value.trim(), adresse: $('#c-adr').value.trim(), note: $('#c-note').value.trim() };
+    if (id) Object.assign(c, data);
+    else state.clients.push({ id: uid(), ...data });
+    save(); closeModal(); render(); toast(id ? 'Client modifié' : 'Client créé');
+  };
+}
+
+function globalPayModal(clientId) {
+  const c = state.clients.find(x => x.id === clientId);
+  const bal = clientBalance(clientId);
+  const paidMap = paidByOrderMap();
+  const unpaid = state.orders
+    .filter(o => o.type === 'vente' && o.clientId === clientId)
+    .map(o => ({ o, net: orderTotals(o).net, paid: paidMap[o.id] || 0 }))
+    .filter(x => x.net - x.paid > 0.009)
+    .sort((a, b) => a.o.date.localeCompare(b.o.date));
+
+  openModal(`Règlement global — ${esc(c.nom)}`, `
+    <div class="totbox" style="margin-top:0;margin-bottom:14px">
+      <div class="totrow big"><span>Solde total dû</span><b>${money(bal)}</b></div>
+      <div class="totrow"><span>Bons impayés</span><b>${unpaid.length}</b></div>
+    </div>
+
+    <div class="form-grid">
+      <div class="field"><label>Montant à régler</label><input type="number" id="gp-m" step="0.01" value="${bal > 0 ? bal.toFixed(2) : ''}"></div>
+      <div class="field"><label>Date</label><input type="date" id="gp-d" value="${todayISO()}"></div>
+      <div class="field"><label>Mode</label>
+        <select id="gp-mode"><option>Espèces</option><option>Chèque</option><option>Virement</option><option>Traite</option><option>Autre</option></select>
+      </div>
+      <div class="field"><label>Note</label><input id="gp-note" placeholder="Référence..."></div>
+    </div>
+
+    <h4 style="margin:16px 0 8px">Répartition automatique (plus ancien d'abord)</h4>
+    <div id="gp-preview"></div>
+  `, `<button class="btn ghost" data-close>Annuler</button><button class="btn ok" id="gp-save">✅ Valider</button>`);
+
+  function preview() {
+    const m = +$('#gp-m').value || 0;
+    const allocs = allocate(clientId, m);
+    if (!allocs.length) { $('#gp-preview').innerHTML = '<p class="muted" style="margin:0">Aucun bon à régler.</p>'; return; }
+    $('#gp-preview').innerHTML = `<div class="tbl-wrap"><table>
+      <thead><tr><th>Bon</th><th>Date</th><th class="num">Affecté</th></tr></thead>
+      <tbody>${allocs.map(a => {
+        const o = state.orders.find(x => x.id === a.orderId);
+        return `<tr><td>${o ? esc(o.num) : '<span class="badge info">Avance</span>'}</td>
+          <td>${o ? fmtDate(o.date) : '—'}</td>
+          <td class="num"><b>${money(a.montant)}</b></td></tr>`;
+      }).join('')}</tbody></table></div>`;
+  }
+  $('#gp-m').oninput = preview;
+  preview();
+
+  $('#gp-save').onclick = () => {
+    const m = +$('#gp-m').value || 0;
+    if (m <= 0) return toast('Montant invalide', 'err');
+    const allocs = allocate(clientId, m);
+    state.payments.push({
+      id: uid(), clientId, date: $('#gp-d').value || todayISO(),
+      montant: m, mode: $('#gp-mode').value,
+      note: $('#gp-note').value || 'Règlement global',
+      allocations: allocs
+    });
+    save(); closeModal(); render();
+    toast('Règlement global de ' + money(m) + ' enregistré');
+  };
+}
+
+function clientHistoryModal(clientId) {
+  const c = state.clients.find(x => x.id === clientId);
+  const paidMap = paidByOrderMap();
+  const cmds = state.orders.filter(o => o.clientId === clientId && o.type === 'vente')
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const pays = state.payments.filter(p => p.clientId === clientId)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  openModal(`Historique — ${esc(c.nom)}`, `
+    <h4 style="margin-bottom:8px">Commandes (${cmds.length})</h4>
+    <div class="tbl-wrap" style="margin-bottom:18px"><table>
+      <thead><tr><th>N°</th><th>Date</th><th class="num">Net</th><th class="num">Versé</th><th>Statut</th><th>Livraison</th></tr></thead>
+      <tbody>${cmds.length ? cmds.map(o => {
+        const st = orderStatus(o, paidMap);
+        return `<tr><td>${esc(o.num)}</td><td>${fmtDate(o.date)}</td>
+          <td class="num">${money(orderTotals(o).net)}</td>
+          <td class="num">${money(orderPaid(o.id, paidMap))}</td>
+          <td><span class="badge ${st.k}">${st.label}</span></td>
+          <td>${o.livre ? '✅ Livré' : '⏳ En attente'}</td></tr>`;
+      }).join('') : '<tr><td colspan="6" class="empty">Aucune commande</td></tr>'}</tbody>
+    </table></div>
+
+    <h4 style="margin-bottom:8px">Versements (${pays.length})</h4>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Date</th><th>Mode</th><th>Note</th><th class="num">Montant</th></tr></thead>
+      <tbody>${pays.length ? pays.map(p => `<tr><td>${fmtDate(p.date)}</td><td>${esc(p.mode)}</td>
+        <td>${esc(p.note || '')}</td><td class="num"><b>${money(p.montant)}</b></td></tr>`).join('')
+        : '<tr><td colspan="4" class="empty">Aucun versement</td></tr>'}</tbody>
+    </table></div>
+  `, `<button class="btn ghost" data-close>Fermer</button>
+      <button class="btn primary" id="hPay">💰 Règlement global</button>`);
+  $('#hPay').onclick = () => { closeModal(); setTimeout(() => globalPayModal(clientId), 200); };
+}
+
+/* ========================================================================
+   7. VERSEMENTS
+   ======================================================================== */
+function viewPayments() {
+  let rows = state.payments.slice();
+  const q = ui.payments.q.toLowerCase();
+  if (q) rows = rows.filter(p => (clientName(p.clientId) + ' ' + p.mode + ' ' + (p.note || '')).toLowerCase().includes(q));
+  rows = applySort(rows, 'payments', {
+    date: p => p.date, client: p => clientName(p.clientId), montant: p => p.montant, mode: p => p.mode
+  });
+
+  const total = rows.reduce((s, p) => s + p.montant, 0);
+
+  return `
+  <section class="card">
+    <div class="toolbar">
+      <div class="search"><input data-search="payments" value="${esc(ui.payments.q)}" placeholder="Rechercher un versement..."></div>
+      <span class="badge ok">Total affiché : ${money(total)}</span>
+      <button class="btn primary" id="btnNewPay">＋ Nouveau versement</button>
+    </div>
+
+    <div class="tbl-wrap"><table>
+      <thead><tr>${tableHeader([
+        { key: 'date', label: 'Date' }, { key: 'client', label: 'Client' },
+        { key: 'mode', label: 'Mode' }, { key: 'montant', label: 'Montant', cls: 'num' }
+      ], 'payments')}<th>Imputation</th><th>Note</th><th style="width:44px"></th></tr></thead>
+      <tbody>${rows.length ? rows.map(p => `<tr>
+        <td>${fmtDate(p.date)}</td>
+        <td><b>${esc(clientName(p.clientId))}</b></td>
+        <td><span class="badge muted">${esc(p.mode)}</span></td>
+        <td class="num"><b style="color:var(--ok)">${money(p.montant)}</b></td>
+        <td><small class="muted">${(p.allocations || []).map(a => {
+          const o = state.orders.find(x => x.id === a.orderId);
+          return o ? o.num : 'Avance';
+        }).join(', ') || '—'}</small></td>
+        <td><small class="muted">${esc(p.note || '')}</small></td>
+        <td><button class="icon-btn danger" data-delpay="${p.id}">🗑</button></td>
+      </tr>`).join('') : `<tr><td colspan="7" class="empty">Aucun versement</td></tr>`}</tbody>
+    </table></div>
+  </section>`;
+}
+
+function bindPayments() {
+  $('#btnNewPay').onclick = () => newPaymentModal();
+  $$('[data-delpay]').forEach(b => b.onclick = () => {
+    if (!confirm('Supprimer ce versement ?')) return;
+    state.payments = state.payments.filter(p => p.id !== b.dataset.delpay);
+    save(); render(); toast('Versement supprimé', 'warn');
+  });
+}
+
+function newPaymentModal() {
+  openModal('Nouveau versement', `
+    <div class="form-grid">
+      <div class="field col-span">
+        <label>Client</label>
+        <div class="ac-wrap">
+          <input id="np-client" placeholder="Rechercher un client..." autocomplete="off">
+          <div class="ac-list" id="np-list"></div>
+        </div>
+        <div class="hint" id="np-info"></div>
+      </div>
+      <div class="field"><label>Montant</label><input type="number" id="np-m" step="0.01"></div>
+      <div class="field"><label>Date</label><input type="date" id="np-d" value="${todayISO()}"></div>
+      <div class="field"><label>Mode</label>
+        <select id="np-mode"><option>Espèces</option><option>Chèque</option><option>Virement</option><option>Traite</option><option>Autre</option></select>
+      </div>
+      <div class="field"><label>Note</label><input id="np-note"></div>
+    </div>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="np-fifo" checked><span></span> Répartition automatique sur les bons impayés</label>
+  `, `<button class="btn ghost" data-close>Annuler</button><button class="btn ok" id="np-save">✅ Enregistrer</button>`);
+
+  let selected = null;
+  const inp = $('#np-client'), lst = $('#np-list');
+  setupAutocomplete(inp, lst,
+    q => state.clients.filter(c => (c.nom + ' ' + (c.tel || '')).toLowerCase().includes(q)).slice(0, 7)
+      .map(c => ({ c, html: `<div style="width:34px;height:34px;border-radius:9px;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:800">${esc(c.nom[0])}</div>
+        <div><b>${esc(c.nom)}</b><small>Solde : ${money(clientBalance(c.id))}</small></div>` })),
+    it => {
+      selected = it.c; inp.value = it.c.nom;
+      $('#np-info').innerHTML = `Solde dû : <b style="color:var(--danger)">${money(clientBalance(selected.id))}</b>`;
+      $('#np-m').value = Math.max(0, clientBalance(selected.id)).toFixed(2);
+    });
+
+  $('#np-save').onclick = () => {
+    if (!selected) return toast('Sélectionnez un client', 'err');
+    const m = +$('#np-m').value || 0;
+    if (m <= 0) return toast('Montant invalide', 'err');
+    const allocs = $('#np-fifo').checked ? allocate(selected.id, m) : [{ orderId: null, montant: m }];
+    state.payments.push({
+      id: uid(), clientId: selected.id, date: $('#np-d').value || todayISO(),
+      montant: m, mode: $('#np-mode').value, note: $('#np-note').value, allocations: allocs
+    });
+    save(); closeModal(); render(); toast('Versement de ' + money(m) + ' enregistré');
+  };
+}
+
+/* ========================================================================
+   8. RAPPORTS
+   ======================================================================== */
+function viewReports() {
+  const r = ui.reports;
+  const inRange = d => d >= r.from && d <= r.to;
+  const ventes = state.orders.filter(o => o.type === 'vente' && inRange(o.date));
+  const achats = state.orders.filter(o => o.type === 'achat' && inRange(o.date));
+  const paies = state.payments.filter(p => inRange(p.date));
+
+  const ca = ventes.reduce((s, o) => s + orderTotals(o).net, 0);
+  const encaisse = paies.reduce((s, p) => s + p.montant, 0);
+  const coutAchats = achats.reduce((s, o) => s + orderTotals(o).net, 0);
+
+  let marge = 0;
+  ventes.forEach(o => o.lignes.forEach(l => {
+    const p = state.products.find(x => x.id === l.productId);
+    if (p) marge += (l.prix - p.prixAchat) * l.qte;
+  }));
+  marge -= ventes.reduce((s, o) => s + (o.remise || 0), 0);
+
+  const prodMap = {};
+  ventes.forEach(o => o.lignes.forEach(l => {
+    const k = l.productId || l.nom;
+    if (!prodMap[k]) prodMap[k] = { nom: l.nom, qte: 0, ca: 0, image: state.products.find(x => x.id === l.productId)?.image };
+    prodMap[k].qte += l.qte; prodMap[k].ca += l.prix * l.qte;
+  }));
+  const topProd = Object.values(prodMap).sort((a, b) => b.ca - a.ca).slice(0, 6);
+
+  const vendeursMap = {};
+  ventes.forEach(o => {
+    const k = o.vendeur || 'Non défini';
+    if (!vendeursMap[k]) vendeursMap[k] = { nb: 0, ca: 0 };
+    vendeursMap[k].nb++; vendeursMap[k].ca += orderTotals(o).net;
+  });
+
+  const creances = state.clients.map(c => ({ c, solde: clientBalance(c.id) }))
+    .filter(x => x.solde > 0.009).sort((a, b) => b.solde - a.solde);
+
+  return `
+  <section class="card" style="margin-bottom:16px">
+    <div class="toolbar">
+      <div class="field" style="flex-direction:row;align-items:center;gap:8px">
+        <label style="white-space:nowrap">Du</label><input type="date" id="rFrom" value="${r.from}" style="width:auto">
+      </div>
+      <div class="field" style="flex-direction:row;align-items:center;gap:8px">
+        <label style="white-space:nowrap">Au</label><input type="date" id="rTo" value="${r.to}" style="width:auto">
+      </div>
+      <button class="btn" id="rAll">Tout</button>
+      <button class="btn" id="rMonth">Ce mois</button>
+      <button class="btn primary" id="rExport">⬇️ Exporter CSV</button>
+    </div>
+
+    <div class="grid g4">
+      <div class="kpi"><div class="lbl">Chiffre d'affaires</div><div class="val">${money(ca)}</div><div class="sub">${ventes.length} commandes</div></div>
+      <div class="kpi ok"><div class="lbl">Encaissé</div><div class="val">${money(encaisse)}</div><div class="sub">${paies.length} versements</div></div>
+      <div class="kpi warn"><div class="lbl">Marge estimée</div><div class="val">${money(marge)}</div><div class="sub">${ca ? ((marge / ca) * 100).toFixed(1) : 0}% du CA</div></div>
+      <div class="kpi"><div class="lbl">Achats fournisseur</div><div class="val">${money(coutAchats)}</div><div class="sub">${achats.length} bons</div></div>
+    </div>
+  </section>
+
+  <div class="split">
+    <div class="grid" style="gap:16px">
+      <section class="card">
+        <h2><span class="dot"></span>Meilleures ventes</h2>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Article</th><th class="num">Qté vendue</th><th class="num">Chiffre d'affaires</th></tr></thead>
+          <tbody>${topProd.length ? topProd.map(p => `<tr>
+            <td><div class="prod-cell"><img src="${p.image || placeholder(p.nom)}"><div><b>${esc(p.nom)}</b></div></div></td>
+            <td class="num">${p.qte}</td>
+            <td class="num"><b>${money(p.ca)}</b></td>
+          </tr>`).join('') : '<tr><td colspan="3" class="empty">Aucune vente sur la période</td></tr>'}</tbody>
+        </table></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>Performance par vendeur</h2>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Vendeur</th><th class="num">Commandes</th><th class="num">Chiffre d'affaires</th></tr></thead>
+          <tbody>${Object.keys(vendeursMap).length ? Object.entries(vendeursMap).map(([k, v]) =>
+            `<tr><td><b>${esc(k)}</b></td><td class="num">${v.nb}</td><td class="num"><b>${money(v.ca)}</b></td></tr>`).join('')
+            : '<tr><td colspan="3" class="empty">Aucune donnée</td></tr>'}</tbody>
+        </table></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2><span class="dot"></span>Créances par client</h2>
+      ${creances.length ? `<div class="tbl-wrap"><table>
+        <thead><tr><th>Client</th><th class="num">Solde dû</th><th></th></tr></thead>
+        <tbody>${creances.map(x => `<tr>
+          <td><b>${esc(x.c.nom)}</b></td>
+          <td class="num"><b style="color:var(--danger)">${money(x.solde)}</b></td>
+          <td><button class="btn sm primary" data-route="clients">Régler</button></td>
+        </tr>`).join('')}</tbody>
+      </table></div>` : '<p class="muted" style="margin:0">✅ Tous les clients sont à jour.</p>'}
+    </section>
+  </div>`;
+}
+
+function bindReports() {
+  $('#rFrom').onchange = e => { ui.reports.from = e.target.value; render(); };
+  $('#rTo').onchange = e => { ui.reports.to = e.target.value; render(); };
+  $('#rAll').onclick = () => { ui.reports.from = '2000-01-01'; ui.reports.to = todayISO(); render(); };
+  $('#rMonth').onclick = () => {
+    const d = new Date();
+    ui.reports.from = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+    ui.reports.to = todayISO(); render();
+  };
+  $('#rExport').onclick = () => {
+    const rows = [['N°', 'Date', 'Client', 'Vendeur', 'Total net', 'Versé', 'Reste', 'Livré', 'Date livraison']];
+    const paidMap = paidByOrderMap();
+    state.orders.filter(o => o.type === 'vente' && o.date >= ui.reports.from && o.date <= ui.reports.to)
+      .forEach(o => {
+        const t = orderTotals(o), p = orderPaid(o.id, paidMap);
+        rows.push([o.num, o.date, clientName(o.clientId), o.vendeur, t.net.toFixed(2), p.toFixed(2), (t.net - p).toFixed(2), o.livre ? 'Oui' : 'Non', o.dateLivraison || '']);
+      });
+    exportCSV('rapport-commandes.csv', rows);
+  };
+}
+
+function exportCSV(filename, rows) {
+  const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ========================================================================
+   9. PARAMÈTRES
+   ======================================================================== */
+function viewSettings() {
+  const s = state.settings;
+  return `
+  <div class="split">
+    <div class="grid" style="gap:16px">
+      <section class="card">
+        <h2><span class="dot"></span>Informations de l'entreprise</h2>
+        <div class="form-grid">
+          <div class="field col-span"><label>Nom de l'entreprise</label><input id="s-ent" value="${esc(s.entreprise)}"></div>
+          <div class="field"><label>Devise</label><input id="s-dev" value="${esc(s.devise)}"></div>
+          <div class="field"><label>Téléphone</label><input id="s-tel" value="${esc(s.tel)}"></div>
+          <div class="field col-span"><label>Adresse</label><input id="s-adr" value="${esc(s.adresse)}"></div>
+        </div>
+        <button class="btn primary" id="s-save" style="margin-top:14px">💾 Enregistrer</button>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>Vendeurs</h2>
+        <ul class="list-clean" id="sellerList">
+          ${state.sellers.map(v => `<li><span>👤 ${esc(v.nom)}</span>
+            <button class="icon-btn danger" data-delseller="${v.id}">✕</button></li>`).join('')}
+        </ul>
+        <div style="display:flex;gap:9px;margin-top:12px">
+          <input id="newSeller" placeholder="Nom du nouveau vendeur" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
+          <button class="btn primary" id="addSeller">Ajouter</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>Fournisseurs</h2>
+        <ul class="list-clean" id="supplierList">
+          ${(state.suppliers || []).length ? state.suppliers.map(v => `<li><span>🏭 ${esc(v.nom)}</span>
+            <button class="icon-btn danger" data-delsupplier="${v.id}">✕</button></li>`).join('') : '<li class="muted" style="justify-content:center">Aucun fournisseur enregistré</li>'}
+        </ul>
+        <div style="display:flex;gap:9px;margin-top:12px">
+          <input id="newSupplier" placeholder="Nom du fournisseur" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
+          <button class="btn primary" id="addSupplier">Ajouter</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid" style="gap:16px">
+      <section class="card">
+        <h2><span class="dot"></span>Apparence</h2>
+        <label class="switch"><input type="checkbox" id="darkToggle" ${document.documentElement.dataset.theme === 'dark' ? 'checked' : ''}><span></span> Mode sombre</label>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>Sauvegarde des données</h2>
+        <p class="muted" style="margin-top:0;font-size:12.5px">Les données sont stockées dans votre navigateur. Exportez régulièrement une sauvegarde.</p>
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <button class="btn" id="btnExport">⬇️ Exporter les données (JSON)</button>
+          <label class="btn" style="cursor:pointer">⬆️ Importer une sauvegarde
+            <input type="file" id="btnImport" accept="application/json" style="display:none">
+          </label>
+          <button class="btn danger" id="btnReset">⚠️ Réinitialiser l'application</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>Statistiques</h2>
+        <ul class="list-clean">
+          <li><span>Articles</span><b>${state.products.length}</b></li>
+          <li><span>Clients</span><b>${state.clients.length}</b></li>
+          <li><span>Fournisseurs</span><b>${(state.suppliers || []).length}</b></li>
+          <li><span>Commandes</span><b>${state.orders.filter(o => o.type === 'vente').length}</b></li>
+          <li><span>Bons d'achat</span><b>${state.orders.filter(o => o.type === 'achat').length}</b></li>
+          <li><span>Versements</span><b>${state.payments.length}</b></li>
+        </ul>
+      </section>
+    </div>
+  </div>`;
+}
+
+function bindSettings() {
+  $('#s-save').onclick = () => {
+    state.settings.entreprise = $('#s-ent').value;
+    state.settings.devise = $('#s-dev').value || 'DA';
+    state.settings.tel = $('#s-tel').value;
+    state.settings.adresse = $('#s-adr').value;
+    save(); render(); toast('Paramètres enregistrés');
+  };
+
+  $('#addSeller').onclick = () => {
+    const n = $('#newSeller').value.trim();
+    if (!n) return toast('Nom vide', 'err');
+    state.sellers.push({ id: uid(), nom: n });
+    save(); render(); toast('Vendeur ajouté');
+  };
+  $$('[data-delseller]').forEach(b => b.onclick = () => {
+    state.sellers = state.sellers.filter(v => v.id !== b.dataset.delseller);
+    save(); render(); toast('Vendeur supprimé', 'warn');
+  });
+
+  $('#addSupplier').onclick = () => {
+    const n = $('#newSupplier').value.trim();
+    if (!n) return toast('Nom vide', 'err');
+    state.suppliers = state.suppliers || [];
+    if (state.suppliers.some(s => s.nom.toLowerCase() === n.toLowerCase())) {
+      return toast('Ce fournisseur existe déjà', 'warn');
+    }
+    state.suppliers.push({ id: uid(), nom: n, tel: '', email: '', adresse: '' });
+    save(); render(); toast('Fournisseur ajouté');
+  };
+  $$('[data-delsupplier]').forEach(b => b.onclick = () => {
+    state.suppliers = (state.suppliers || []).filter(v => v.id !== b.dataset.delsupplier);
+    save(); render(); toast('Fournisseur supprimé', 'warn');
+  });
+
+  $('#darkToggle').onchange = e => {
+    document.documentElement.dataset.theme = e.target.checked ? 'dark' : 'light';
+    localStorage.setItem('elecgest.theme', document.documentElement.dataset.theme);
+    updateThemeBtn();
+  };
+
+  $('#btnExport').onclick = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'elecgest-sauvegarde-' + todayISO() + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Sauvegarde exportée');
+  };
+  $('#btnImport').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (!data.products || !data.clients) throw new Error('Format invalide');
+        if (!Array.isArray(data.suppliers)) data.suppliers = [];
+        state = data; save(); render(); toast('Sauvegarde importée ✅');
+      } catch (err) { toast('Fichier invalide', 'err'); }
+    };
+    r.readAsText(f);
+  };
+  $('#btnReset').onclick = () => {
+    if (!confirm('Réinitialiser TOUTES les données ? Cette action est irréversible.')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    state = loadState();
+    draft = null; purchaseDraft = null;
+    render(); toast('Application réinitialisée', 'warn');
+  };
+}
+
+/* ========================================================================
+   THEME
+   ======================================================================== */
+function updateThemeBtn() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  $('#themeBtn').textContent = dark ? '☀️ Mode clair' : '🌙 Mode sombre';
+}
+(function initTheme() {
+  const t = localStorage.getItem('elecgest.theme') || 'light';
+  document.documentElement.dataset.theme = t;
+})();
+$('#themeBtn').onclick = () => {
+  const cur = document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('elecgest.theme', document.documentElement.dataset.theme);
+  updateThemeBtn();
+};
+
+/* ========================================================================
+   DÉMARRAGE
+   ======================================================================== */
+updateThemeBtn();
+render();
+</script>
+</body>
+</html>
