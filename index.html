@@ -241,6 +241,9 @@ tr.shortage td{border-color:rgba(239,68,68,.2)}
 .stock-neg{color:var(--danger);font-weight:800}
 .stock-neg-badge{background:rgba(239,68,68,.15);color:#b91c1c;padding:2px 8px;border-radius:20px;font-weight:800;font-size:11.5px}
 [data-theme="dark"] .stock-neg-badge{color:#f87171}
+
+/* Bouton import label style */
+label.btn{cursor:pointer}
 </style>
 </head>
 <body>
@@ -310,7 +313,7 @@ function qtyStepperHTML(value, dataAttr, extra = '') {
 /* ========================================================================
    ÉTAT / PERSISTANCE
    ======================================================================== */
-const STORAGE_KEY = 'elecgest.v8';
+const STORAGE_KEY = 'elecgest.v9';
 
 function seedState() {
   const P = (ref, nom, cat, pa, pv, st, mn, hue) =>
@@ -337,7 +340,7 @@ function seedState() {
     { id: uid(), nom: 'Mme Nadia Kerbadj',tel: '0699 11 22 33', email: '',                    adresse: 'Sétif',      note: '' }
   ];
 
-  const sellers = [{ id: uid(), nom: 'Dinne Kaiboub' }, { id: uid(), nom: 'Abdou Benz' }];
+  const sellers = [{ id: uid(), nom: 'Karim' }, { id: uid(), nom: 'Sofiane' }];
 
   const suppliers = [
     { id: uid(), nom: 'Électro Import SARL',  tel: '0550 11 22 33', email: 'contact@electroimport.dz', adresse: 'Alger' },
@@ -369,10 +372,10 @@ function seedState() {
     }
   }
 
-  addSale(20, 0, 'Dinne Kaiboub',   [[0, 2], [2, 3]],  500, 9000, true);
-  addSale(12, 1, 'Abdou Benz', [[4, 10], [5, 6]], 0,   3000, true);
-  addSale(6,  2, 'Dinne Kaiboub',   [[6, 20]],         200, 0,    false);
-  addSale(2,  3, 'Abdou Benz', [[7, 1], [9, 2]],  0,   0,    false);
+  addSale(20, 0, 'Karim',   [[0, 2], [2, 3]],  500, 9000, true);
+  addSale(12, 1, 'Sofiane', [[4, 10], [5, 6]], 0,   3000, true);
+  addSale(6,  2, 'Karim',   [[6, 20]],         200, 0,    false);
+  addSale(2,  3, 'Sofiane', [[7, 1], [9, 2]],  0,   0,    false);
 
   orders.forEach(o => {
     o.lignes.forEach(l => {
@@ -471,45 +474,309 @@ function allCategories() {
 /* ========================================================================
    RÈGLE MÉTIER : LIVRAISON BLOQUÉE SI STOCK NÉGATIF
    ======================================================================== */
-/**
- * Vérifie si une commande peut passer en "Livré".
- * RÈGLE : la livraison est bloquée si AU MOINS UN article de la commande
- * a un stock actuellement NÉGATIF (indique un manque à combler).
- * Le stock 0 n'est PAS bloquant (l'article est épuisé mais la commande a
- * déjà réservé sa quantité, l'utilisateur peut livrer une dernière fois).
- */
 function canBeDelivered(order) {
   const blockers = [];
   order.lignes.forEach(l => {
     const p = state.products.find(x => x.id === l.productId);
     if (!p) return;
     if (p.stock < 0) {
-      blockers.push({
-        nom: p.nom,
-        ref: p.ref,
-        stockActuel: p.stock,
-        manque: Math.abs(p.stock),
-        image: p.image
-      });
+      blockers.push({ nom: p.nom, ref: p.ref, stockActuel: p.stock, manque: Math.abs(p.stock), image: p.image });
     }
   });
   return { ok: blockers.length === 0, blockers };
 }
 
-/** Utilisée à la CRÉATION d'une commande : vérifie si le stock deviendra négatif */
 function checkAvailability(lignes) {
   const ruptures = [];
   lignes.forEach(l => {
     const p = state.products.find(x => x.id === l.productId);
     if (!p) return;
     if (l.qte > p.stock) {
-      ruptures.push({
-        nom: p.nom, ref: p.ref, qteDemandee: l.qte, stockDispo: p.stock,
-        manque: l.qte - p.stock, image: p.image, productId: p.id
-      });
+      ruptures.push({ nom: p.nom, ref: p.ref, qteDemandee: l.qte, stockDispo: p.stock, manque: l.qte - p.stock, image: p.image, productId: p.id });
     }
   });
   return ruptures;
+}
+
+/* ========================================================================
+   IMPORT / EXPORT EXCEL (.xlsx) avec photos
+   ======================================================================== */
+let _excelJsPromise = null;
+function loadExcelJS() {
+  if (_excelJsPromise) return _excelJsPromise;
+  _excelJsPromise = new Promise((resolve, reject) => {
+    if (window.ExcelJS) return resolve(window.ExcelJS);
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    script.onload = () => resolve(window.ExcelJS);
+    script.onerror = () => { _excelJsPromise = null; reject(new Error('Impossible de charger ExcelJS (vérifiez la connexion)')); };
+    document.head.appendChild(script);
+  });
+  return _excelJsPromise;
+}
+
+function bufferToBase64(buffer) {
+  let binary = '';
+  const bytes = new Uint8Array(buffer);
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function downloadBlob(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/**
+ * Convertit n'importe quelle source d'image (URL, data URL png/jpeg, SVG data URL)
+ * en base64 PNG pour ExcelJS. Renvoie null en cas d'échec (CORS, format invalide).
+ */
+async function imageToBase64Png(src) {
+  if (!src) return null;
+  if (src.startsWith('data:image/png;base64,')) return src.slice('data:image/png;base64,'.length);
+  if (src.startsWith('data:image/jpeg;base64,')) return src.slice('data:image/jpeg;base64,'.length);
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timeout = setTimeout(() => resolve(null), 4000);
+    img.onload = () => {
+      clearTimeout(timeout);
+      try {
+        const size = 200;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/png').slice('data:image/png;base64,'.length));
+      } catch (e) { resolve(null); }
+    };
+    img.onerror = () => { clearTimeout(timeout); resolve(null); };
+    img.src = src;
+  });
+}
+
+async function exportStockXlsx() {
+  const btn = $('#btnExportExcel');
+  if (btn) { btn.disabled = true; btn.dataset.orig = btn.textContent; btn.textContent = '⏳ Export...'; }
+  try {
+    toast('Préparation de l\'export Excel...', 'ok');
+    const ExcelJS = await loadExcelJS();
+    const wb = new ExcelJS.Workbook();
+    wb.creator = state.settings.entreprise || 'ElecGest';
+    wb.created = new Date();
+
+    const ws = wb.addWorksheet('Stock', { views: [{ state: 'frozen', ySplit: 1 }] });
+    ws.columns = [
+      { header: 'Photo', key: 'photo', width: 14 },
+      { header: 'Référence', key: 'ref', width: 14 },
+      { header: 'Nom', key: 'nom', width: 45 },
+      { header: 'Catégorie', key: 'cat', width: 18 },
+      { header: 'Prix achat', key: 'pa', width: 12 },
+      { header: 'Prix vente', key: 'pv', width: 12 },
+      { header: 'Stock', key: 'stock', width: 9 },
+      { header: 'Seuil alerte', key: 'seuil', width: 11 },
+      { header: 'Description', key: 'desc', width: 40 }
+    ];
+
+    const headerRow = ws.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 12 };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF3B82F6' } };
+    headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+    headerRow.height = 28;
+
+    for (let i = 0; i < state.products.length; i++) {
+      const p = state.products[i];
+      const r = ws.addRow({
+        photo: '',
+        ref: p.ref || '',
+        nom: p.nom || '',
+        cat: p.cat || '',
+        pa: p.prixAchat || 0,
+        pv: p.prixVente || 0,
+        stock: p.stock ?? 0,
+        seuil: p.stockMin ?? 0,
+        desc: p.desc || ''
+      });
+      r.height = 70;
+      ['pa', 'pv'].forEach(k => { r.getCell(k).numFmt = '#,##0.00'; });
+      ['stock', 'seuil', 'photo'].forEach(k => { r.getCell(k).alignment = { vertical: 'middle', horizontal: 'center' }; });
+      if (p.stock < 0) r.getCell('stock').font = { color: { argb: 'FFDC2626' }, bold: true };
+
+      try {
+        const pngBase64 = await imageToBase64Png(p.image);
+        if (pngBase64) {
+          const imgId = wb.addImage({ base64: pngBase64, extension: 'png' });
+          ws.addImage(imgId, {
+            tl: { col: 0, row: i + 1 },
+            ext: { width: 64, height: 64 },
+            editAs: 'oneCell'
+          });
+        }
+      } catch (e) { console.warn('Image export skip:', p.nom, e); }
+    }
+
+    const buffer = await wb.xlsx.writeBuffer();
+    downloadBlob(
+      new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      'stock-' + todayISO() + '.xlsx'
+    );
+    toast(state.products.length + ' article(s) exportés ✅');
+  } catch (err) {
+    console.error(err);
+    toast('Erreur d\'export : ' + err.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.orig || '⬇️ Exporter Excel'; }
+  }
+}
+
+async function importStockXlsx(file) {
+  try {
+    toast('Lecture du fichier Excel...', 'ok');
+    const ExcelJS = await loadExcelJS();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await file.arrayBuffer());
+    const ws = wb.getWorksheet(1) || wb.worksheets[0];
+    if (!ws) throw new Error('Aucune feuille trouvée dans le fichier');
+
+    // Images par ligne Excel (1-based)
+    const imagesByRow = {};
+    try {
+      const images = ws.getImages() || [];
+      images.forEach(img => {
+        const tl = img.range && img.range.tl;
+        if (!tl) return;
+        // nativeRow peut être 0-based selon les versions d'ExcelJS
+        const rowZero = (tl.nativeRow !== undefined) ? tl.nativeRow : (tl.row !== undefined ? tl.row : -1);
+        if (rowZero < 0) return;
+        const excelRow = rowZero + 1;
+        try {
+          const media = wb.getImage(img.imageId);
+          if (media && media.buffer) {
+            const ext = media.extension || 'png';
+            imagesByRow[excelRow] = 'data:image/' + ext + ';base64,' + bufferToBase64(media.buffer);
+          }
+        } catch (e) { console.warn('Image read:', e); }
+      });
+    } catch (e) { console.warn('Pas d\'images dans le fichier:', e); }
+
+    // Détection des colonnes par en-tête
+    const colMap = {};
+    ws.getRow(1).eachCell((cell, colNumber) => {
+      const h = String(cell.value || '').toLowerCase().trim();
+      if (h.includes('photo') || h.includes('image')) colMap.photo = colNumber;
+      else if (h.includes('réf') || h.includes('ref')) colMap.ref = colNumber;
+      else if (h === 'nom' || h.includes('article') || h.includes('libellé')) colMap.nom = colNumber;
+      else if (h.includes('caté') || h.includes('categ')) colMap.cat = colNumber;
+      else if (h.includes('achat')) colMap.pa = colNumber;
+      else if (h.includes('vente')) colMap.pv = colNumber;
+      else if (h.includes('stock') || h.includes('quantité') || h.includes('qte')) colMap.stock = colNumber;
+      else if (h.includes('seuil') || h.includes('alerte')) colMap.seuil = colNumber;
+      else if (h.includes('description') || h.includes('descr')) colMap.desc = colNumber;
+    });
+    if (!colMap.nom) throw new Error('Colonne « Nom » introuvable. Vérifiez les en-têtes du fichier.');
+
+    const products = [];
+    ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+      if (rowNumber === 1) return;
+      const getVal = (key) => {
+        if (!colMap[key]) return '';
+        const v = row.getCell(colMap[key]).value;
+        if (v == null) return '';
+        if (typeof v === 'object') {
+          if (v.text !== undefined) return String(v.text);
+          if (v.result !== undefined) return v.result;
+          if (v.richText) return v.richText.map(t => t.text).join('');
+          return '';
+        }
+        return v;
+      };
+      const nom = String(getVal('nom') || '').trim();
+      if (!nom) return;
+      const parseNum = (v) => {
+        if (v === '' || v == null) return 0;
+        if (typeof v === 'number') return v;
+        const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+        return isNaN(n) ? 0 : n;
+      };
+      products.push({
+        id: uid(),
+        ref: String(getVal('ref') || '').trim() || ('REF-' + uid().slice(0, 4).toUpperCase()),
+        nom,
+        cat: String(getVal('cat') || '').trim() || 'Divers',
+        prixAchat: parseNum(getVal('pa')),
+        prixVente: parseNum(getVal('pv')),
+        stock: parseNum(getVal('stock')),
+        stockMin: parseNum(getVal('seuil')),
+        image: imagesByRow[rowNumber] || placeholder(nom, 210),
+        desc: String(getVal('desc') || '').trim()
+      });
+    });
+
+    if (!products.length) throw new Error('Aucun article valide trouvé dans le fichier');
+
+    const withImages = products.filter(p => imagesByRow[products.indexOf(p) + 2] || p.image.startsWith('data:image/')).length;
+    askImportChoice(products);
+  } catch (err) {
+    console.error(err);
+    toast('Erreur d\'import : ' + err.message, 'err');
+  }
+}
+
+function askImportChoice(products) {
+  openModal(`Importer ${products.length} article(s)`, `
+    <p style="margin-top:0">Le fichier contient <b>${products.length}</b> article(s) valides (photos incluses).</p>
+    <div style="background:var(--panel2);border-radius:11px;padding:14px;margin-bottom:14px">
+      <div style="margin-bottom:12px">
+        <b>🔄 Remplacer tout le stock</b>
+        <div class="muted" style="font-size:12.5px;margin-top:3px">Le catalogue actuel sera entièrement remplacé par le contenu du fichier.</div>
+      </div>
+      <div>
+        <b>🔀 Fusionner</b>
+        <div class="muted" style="font-size:12.5px;margin-top:3px">Les articles ayant la même référence seront mis à jour, les nouveaux seront ajoutés.</div>
+      </div>
+    </div>
+    <div class="hint">💡 Astuce : l'export génère un fichier avec les bonnes colonnes — utilisez-le comme modèle.</div>
+  `, `
+    <button class="btn ghost" data-close>Annuler</button>
+    <button class="btn" id="impMerge">🔀 Fusionner</button>
+    <button class="btn primary" id="impReplace">🔄 Remplacer</button>
+  `);
+
+  $('#impReplace').onclick = () => {
+    state.products = products;
+    save(); closeModal(); render();
+    toast(products.length + ' article(s) importés (remplacement)', 'ok');
+  };
+  $('#impMerge').onclick = () => {
+    let added = 0, updated = 0;
+    products.forEach(imp => {
+      const existing = state.products.find(p => p.ref && imp.ref && p.ref.toLowerCase() === imp.ref.toLowerCase());
+      if (existing) {
+        Object.assign(existing, {
+          nom: imp.nom, cat: imp.cat,
+          prixAchat: imp.prixAchat, prixVente: imp.prixVente,
+          stock: imp.stock, stockMin: imp.stockMin,
+          image: imp.image, desc: imp.desc
+        });
+        updated++;
+      } else {
+        state.products.push(imp);
+        added++;
+      }
+    });
+    save(); closeModal(); render();
+    toast(added + ' ajouté(s), ' + updated + ' mis à jour', 'ok');
+  };
 }
 
 /* ========================================================================
@@ -683,33 +950,23 @@ function deliveryModal(o) {
     if (blocked) return toast('Stock négatif : livraison impossible', 'err');
     const wasLivre = !!o.livre;
     const nowLivre = $('#dlv-status').value === '1';
-
-    // Double vérification au moment d'enregistrer
     if (!isAchat && nowLivre) {
       const checkNow = canBeDelivered(o);
-      if (!checkNow.ok) {
-        return toast('⛔ Stock négatif sur ' + checkNow.blockers.length + ' article(s) : livraison impossible', 'err');
-      }
+      if (!checkNow.ok) return toast('⛔ Stock négatif sur ' + checkNow.blockers.length + ' article(s) : livraison impossible', 'err');
     }
-
     o.livre = nowLivre;
     o.dateLivraison = $('#dlv-date').value || (nowLivre ? todayISO() : '');
     o.noteLivraison = $('#dlv-note').value || '';
-
     if (isAchat && wasLivre !== nowLivre) {
       o.lignes.forEach(l => {
         const p = state.products.find(x => x.id === l.productId);
         if (!p) return;
-        if (nowLivre) p.stock += l.qte;
-        else p.stock -= l.qte;
+        if (nowLivre) p.stock += l.qte; else p.stock -= l.qte;
       });
     }
-
     save(); closeModal(); render();
     if (wasLivre !== nowLivre) {
-      toast(nowLivre
-        ? (isAchat ? '✅ Marchandise reçue, stock mis à jour' : '✅ Commande livrée')
-        : '⏳ Statut : en attente de livraison');
+      toast(nowLivre ? (isAchat ? '✅ Marchandise reçue, stock mis à jour' : '✅ Commande livrée') : '⏳ Statut : en attente de livraison');
     } else {
       toast('Informations de livraison mises à jour');
     }
@@ -1290,9 +1547,7 @@ function refreshTotals() {
 function saveOrder() {
   const d = draft;
   if (!d.lignes.length) return toast('Ajoutez au moins un article', 'err');
-
   const ruptures = checkAvailability(d.lignes);
-
   let clientId = d.clientId;
   if (!clientId) {
     const nom = ($('#f-client').value || '').trim();
@@ -1304,20 +1559,17 @@ function saveOrder() {
   const order = {
     id: uid(), type: 'vente', num: nextNum('vente'), date: d.date,
     clientId, vendeur: d.vendeur, remise: +d.remise || 0,
-    livre: false, // on force false, sera contrôlé après décrémentation
-    dateLivraison: '', noteLivraison: '',
+    livre: false, dateLivraison: '', noteLivraison: '',
     note: d.note || '', lignes: d.lignes.map(l => ({ ...l })),
     createdAt: new Date().toISOString()
   };
   state.orders.push(order);
 
-  // Décrémentation du stock
   order.lignes.forEach(l => {
     const p = state.products.find(x => x.id === l.productId);
     if (p) p.stock -= l.qte;
   });
 
-  // Maintenant que le stock est décrémenté, on peut vérifier si la livraison est possible
   const checkAfter = canBeDelivered(order);
   const livreSouhaite = !!d.livre;
   if (livreSouhaite && checkAfter.ok) {
@@ -1352,11 +1604,8 @@ function saveOrder() {
 function viewOrders() {
   const paidMap = paidByOrderMap();
   let rows = state.orders.filter(o => o.type === 'vente');
-
   const q = ui.orders.q.toLowerCase();
-  if (q) rows = rows.filter(o =>
-    (o.num + ' ' + clientName(o.clientId) + ' ' + o.vendeur).toLowerCase().includes(q));
-
+  if (q) rows = rows.filter(o => (o.num + ' ' + clientName(o.clientId) + ' ' + o.vendeur).toLowerCase().includes(q));
   if (ui.orders.filter !== 'all') {
     rows = rows.filter(o => {
       const st = orderStatus(o, paidMap);
@@ -1491,7 +1740,6 @@ function orderDetailModal(o) {
   const paid = orderPaid(o.id, paidMap);
   const st = orderStatus(o, paidMap);
   const check = canBeDelivered(o);
-
   const payments = state.payments.filter(p => (p.allocations || []).some(a => a.orderId === o.id));
 
   openModal(`Commande ${esc(o.num)}`, `
@@ -1707,10 +1955,7 @@ function bindPurchases() {
         }));
       const nom = fInput.value.trim();
       if (nom && !(state.suppliers || []).some(s => s.nom.toLowerCase() === nom.toLowerCase())) {
-        list.push({
-          create: nom, cls: 'create',
-          html: `＋ Créer le fournisseur « ${esc(nom)} »`
-        });
+        list.push({ create: nom, cls: 'create', html: `＋ Créer le fournisseur « ${esc(nom)} »` });
       }
       return list;
     },
@@ -1855,7 +2100,7 @@ function bindPurchases() {
 }
 
 /* ========================================================================
-   5. STOCK
+   5. STOCK — avec import/export Excel (.xlsx) et photos
    ======================================================================== */
 function viewStock() {
   const cats = allCategories();
@@ -1883,6 +2128,11 @@ function viewStock() {
       </select>
       <span class="badge info">Valeur stock : ${money(valTotale)}</span>
       ${nbNegatifs ? `<span class="badge danger">⛔ ${nbNegatifs} article(s) en stock négatif</span>` : ''}
+      <button class="btn" id="btnExportExcel" title="Exporter tout le stock en .xlsx (avec photos)">⬇️ Exporter Excel</button>
+      <label class="btn" style="margin:0" title="Importer un fichier .xlsx (avec photos)">
+        ⬆️ Importer Excel
+        <input type="file" id="btnImportExcel" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="display:none">
+      </label>
       <button class="btn primary" id="btnNewProd">＋ Nouvel article</button>
     </div>
 
@@ -1928,6 +2178,15 @@ function viewStock() {
 
 function bindStock() {
   $('#btnNewProd').onclick = () => productModal();
+  const expBtn = $('#btnExportExcel');
+  if (expBtn) expBtn.onclick = () => exportStockXlsx();
+  const impInput = $('#btnImportExcel');
+  if (impInput) impInput.onchange = (e) => {
+    const f = e.target.files[0];
+    if (f) importStockXlsx(f);
+    e.target.value = '';
+  };
+
   $$('[data-edit]').forEach(b => b.onclick = e => { e.stopPropagation(); productModal(b.dataset.edit); });
   $$('[data-proddetail]').forEach(b => b.onclick = e => {
     const id = b.dataset.proddetail;
@@ -1957,7 +2216,6 @@ function productDetailModal(id) {
   const alerte = p.stock <= p.stockMin;
   const margeUnit = p.prixVente - p.prixAchat;
   const margePct = p.prixAchat > 0 ? (margeUnit / p.prixAchat) * 100 : 0;
-
   let qteVendue = 0, caArticle = 0;
   state.orders.filter(o => o.type === 'vente').forEach(o => o.lignes.forEach(l => {
     if (l.productId === p.id) { qteVendue += l.qte; caArticle += l.prix * l.qte; }
@@ -2073,10 +2331,7 @@ function productModal(id) {
         .filter(c => c.toLowerCase().includes(q))
         .slice(0, 8)
         .map(c => ({ c, html: `<span style="font-size:15px">🏷️</span><div><b>${esc(c)}</b><small>Catégorie existante</small></div>` }));
-      list.push({
-        create: q, cls: 'create',
-        html: `＋ Créer la catégorie « ${esc(catInput.value.trim())} »`
-      });
+      list.push({ create: q, cls: 'create', html: `＋ Créer la catégorie « ${esc(catInput.value.trim())} »` });
       return list;
     },
     it => {
