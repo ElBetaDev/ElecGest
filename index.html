@@ -23,6 +23,30 @@ h1,h2,h3,h4{margin:0;font-weight:700}
 button{font-family:inherit}
 input,select,textarea{font-family:inherit;font-size:14px}
 
+.login-screen{position:fixed;inset:0;z-index:9999;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);display:grid;place-items:center;padding:20px}
+.login-card{background:var(--panel);border-radius:24px;padding:40px 36px;width:100%;max-width:400px;box-shadow:0 30px 80px rgba(0,0,0,.35);border:1px solid var(--border)}
+.login-logo{width:64px;height:64px;border-radius:18px;background:var(--grad);display:grid;place-items:center;font-size:32px;margin:0 auto 20px;box-shadow:0 10px 30px rgba(59,130,246,.4)}
+.login-card h1{font-size:24px;text-align:center;margin-bottom:6px;letter-spacing:-.5px}
+.login-card > p{text-align:center;color:var(--muted);font-size:13px;margin-bottom:24px;margin-top:0}
+.login-form{display:flex;flex-direction:column;gap:12px}
+.login-form input{padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px;outline:none;transition:.15s}
+.login-form input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.14);background:var(--panel)}
+.login-form button{padding:13px;border-radius:12px;border:none;background:var(--grad);color:#fff;font-weight:700;font-size:14px;cursor:pointer;margin-top:6px;box-shadow:0 6px 18px rgba(59,130,246,.35);transition:.15s}
+.login-form button:hover{transform:translateY(-1px)}
+.login-form button:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.login-error{color:var(--danger);font-size:12.5px;font-weight:600;text-align:center;padding:8px;background:rgba(239,68,68,.1);border-radius:8px;display:none}
+.login-error.show{display:block}
+.login-status{margin-top:16px;text-align:center;font-size:11.5px;color:var(--muted)}
+.login-status .sdot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:middle}
+.login-status.connecting{color:var(--warn)}
+.login-status.connecting .sdot{animation:pulse 1s ease-in-out infinite}
+.login-status.synced{color:var(--ok)}
+.login-status.error{color:var(--danger)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+body:not(.logged-in) .app{display:none}
+body.logged-in .login-screen{display:none}
+
 .app{display:grid;grid-template-columns:258px 1fr;min-height:100vh}
 .sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:10px;padding:20px 14px;background:var(--panel);border-right:1px solid var(--border)}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
@@ -90,7 +114,7 @@ nav{display:flex;flex-direction:column;gap:3px;overflow:auto;flex:1}
 .field label{font-size:12px;font-weight:700;color:var(--muted)}
 .field input,.field select,.field textarea{padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text);outline:none;transition:.15s;width:100%}
 .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);background:var(--panel);box-shadow:0 0 0 3px rgba(59,130,246,.14)}
-.field input:disabled{opacity:.7;cursor:not-allowed}
+.field input:disabled,.field input[readonly]{opacity:.85;cursor:not-allowed}
 .field textarea{resize:vertical;min-height:64px}
 .switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13px;padding:9px 0}
 .switch input{display:none}
@@ -160,32 +184,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .bar span{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:10.5px;font-weight:800;color:var(--muted);white-space:nowrap}
 .bar-wrap small{font-size:11px;color:var(--muted);font-weight:700}
 
-.qty-stepper{
-  display:inline-flex;align-items:center;gap:0;
-  border:1px solid var(--border);border-radius:10px;
-  background:var(--panel2);overflow:hidden;
-  height:34px;
-}
-.qty-stepper button{
-  width:30px;height:100%;border:none;background:transparent;cursor:pointer;
-  font-size:16px;font-weight:800;color:var(--accent);
-  display:grid;place-items:center;transition:.15s;user-select:none;
-}
+.qty-stepper{display:inline-flex;align-items:center;gap:0;border:1px solid var(--border);border-radius:10px;background:var(--panel2);overflow:hidden;height:34px}
+.qty-stepper button{width:30px;height:100%;border:none;background:transparent;cursor:pointer;font-size:16px;font-weight:800;color:var(--accent);display:grid;place-items:center;transition:.15s;user-select:none}
 .qty-stepper button:hover{background:var(--accent);color:#fff}
 .qty-stepper button:active{transform:scale(.92)}
-.qty-stepper button:disabled{opacity:.3;cursor:not-allowed;background:transparent;color:var(--muted);transform:none}
-.qty-stepper input.qty{
-  width:52px;height:100%;border:none;background:var(--panel);
-  color:var(--text);text-align:center;font-weight:800;font-size:13px;
-  padding:0 4px;outline:none;border-left:1px solid var(--border);border-right:1px solid var(--border);
-  -moz-appearance:textfield;
-}
-.qty-stepper input.qty::-webkit-outer-spin-button,
-.qty-stepper input.qty::-webkit-inner-spin-button{
-  -webkit-appearance:none;margin:0;
-}
-.qty-stepper input.qty:focus{background:#fff;box-shadow:inset 0 0 0 2px rgba(59,130,246,.25)}
-[data-theme="dark"] .qty-stepper input.qty:focus{background:var(--panel)}
+.qty-stepper input.qty{width:52px;height:100%;border:none;background:var(--panel);color:var(--text);text-align:center;font-weight:800;font-size:13px;padding:0 4px;outline:none;border-left:1px solid var(--border);border-right:1px solid var(--border);-moz-appearance:textfield}
+.qty-stepper input.qty::-webkit-outer-spin-button,.qty-stepper input.qty::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 
 .totbox{background:var(--panel2);border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:9px;margin-top:14px}
 .totrow{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:600}
@@ -236,9 +240,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 tr.shortage{background:rgba(239,68,68,.06)}
 tr.shortage td{border-color:rgba(239,68,68,.2)}
 .stock-warn{color:var(--danger);font-weight:800;font-size:11px;display:block;margin-top:2px}
-
 .stock-neg{color:var(--danger);font-weight:800}
-
 label.btn{cursor:pointer}
 
 #syncBadge{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;border:1px solid var(--border);background:var(--panel)}
@@ -250,10 +252,30 @@ label.btn{cursor:pointer}
 #syncBadge.synced{color:var(--ok)}
 #syncBadge.error{color:var(--danger)}
 #syncBadge.connecting .sdot,#syncBadge.syncing .sdot{animation:pulse 1s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.user-badge{padding:9px 12px;background:var(--panel2);border-radius:11px;margin-bottom:8px}
+.user-badge .lbl{font-size:10.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.user-badge .name{font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px}
 </style>
 </head>
 <body>
+
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">⚡</div>
+    <h1>ElecGest</h1>
+    <p>Connectez-vous pour continuer</p>
+    <form class="login-form" id="loginForm">
+      <input type="text" id="loginUser" placeholder="Nom d'utilisateur" autocomplete="username" required>
+      <input type="password" id="loginPass" placeholder="Mot de passe" autocomplete="current-password" required>
+      <div class="login-error" id="loginError"></div>
+      <button type="submit" id="loginSubmitBtn">Se connecter</button>
+    </form>
+    <div class="login-status" id="loginStatus">
+      <span class="sdot"></span><span id="loginStatusText">Initialisation...</span>
+    </div>
+  </div>
+</div>
 
 <div class="app">
   <aside class="sidebar">
@@ -263,18 +285,25 @@ label.btn{cursor:pointer}
     </div>
     <nav id="nav"></nav>
     <div class="side-foot">
-      <button class="btn ghost w100" id="themeBtn">🌙 Mode sombre</button>
+      <div class="user-badge" id="userBadge">
+        <div class="lbl">Connecté</div>
+        <div class="name" id="userName">—</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn ghost" id="themeBtn" style="flex:1;padding:8px;font-size:12px">🌙</button>
+        <button class="btn" id="logoutBtn" style="flex:1;padding:8px;font-size:12px">🚪 Quitter</button>
+      </div>
     </div>
   </aside>
 
   <main class="main">
     <header class="topbar">
       <div>
-        <h1 id="pageTitle">Tableau de bord</h1>
+        <h1 id="pageTitle">—</h1>
         <p class="muted" id="pageSub"></p>
       </div>
       <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
-        <span id="syncBadge" class="local" title="Cliquez pour configurer la synchronisation">
+        <span id="syncBadge" class="local">
           <span class="sdot"></span><span id="syncText">Local</span>
         </span>
         <button class="btn" data-route="orders">🧾 Commandes</button>
@@ -314,9 +343,9 @@ function placeholder(text, hue = 210) {
 
 function qtyStepperHTML(value, dataAttr, extra = '') {
   return `<div class="qty-stepper">
-    <button type="button" class="qty-minus" ${dataAttr} aria-label="Diminuer">−</button>
+    <button type="button" class="qty-minus" ${dataAttr}>−</button>
     <input class="qty" type="number" min="1" step="1" value="${value}" ${dataAttr} ${extra}>
-    <button type="button" class="qty-plus" ${dataAttr} aria-label="Augmenter">+</button>
+    <button type="button" class="qty-plus" ${dataAttr}>+</button>
   </div>`;
 }
 
@@ -330,12 +359,130 @@ function nextRefNumber() {
 }
 
 /* ========================================================================
+   AUTHENTIFICATION & PERMISSIONS
+   ======================================================================== */
+const SESSION_KEY = 'elecgest.session';
+const ADMIN_SEED = [
+  { id: 'admin-abdou', username: 'Abdou Benz',    password: 'Abdou@1510' },
+  { id: 'admin-dinne', username: 'Dinne Kaibboub', password: 'Dinne@2625' }
+];
+
+/** Routes interdites aux non-admins */
+const RESTRICTED_ROUTES = ['dashboard', 'reports', 'settings'];
+
+let currentUser = null;
+
+async function sha256(str) {
+  if (crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) { hash = ((hash << 5) - hash) + str.charCodeAt(i); hash |= 0; }
+  return 'fb_' + Math.abs(hash).toString(16) + '_' + str.length;
+}
+
+async function ensureAdminAccounts() {
+  const missing = [];
+  for (const seed of ADMIN_SEED) {
+    if (!state.accounts.find(a => a.id === seed.id)) {
+      missing.push({
+        id: seed.id,
+        username: seed.username,
+        passwordHash: await sha256(seed.password),
+        isAdmin: true,
+        createdAt: new Date().toISOString()
+      });
+    }
+  }
+  if (missing.length) {
+    state.accounts.push(...missing);
+    save();
+  }
+}
+
+async function attemptLogin(username, password) {
+  const u = String(username || '').trim();
+  if (!u || !password) return false;
+  const hash = await sha256(password);
+  const acc = state.accounts.find(a =>
+    a.username.toLowerCase() === u.toLowerCase() && a.passwordHash === hash
+  );
+  if (!acc) return false;
+  currentUser = { id: acc.id, username: acc.username, isAdmin: !!acc.isAdmin };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+  return true;
+}
+
+function restoreSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return false;
+    const u = JSON.parse(raw);
+    if (!u || !u.id) return false;
+    const acc = state.accounts.find(a => a.id === u.id);
+    if (!acc) return false;
+    currentUser = { id: acc.id, username: acc.username, isAdmin: !!acc.isAdmin };
+    return true;
+  } catch (e) { return false; }
+}
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem(SESSION_KEY);
+  route = 'dashboard';
+  draft = null;
+  purchaseDraft = null;
+  document.body.classList.remove('logged-in');
+  const u = $('#loginUser'), p = $('#loginPass'), e = $('#loginError');
+  if (u) u.value = '';
+  if (p) p.value = '';
+  if (e) e.classList.remove('show');
+  setTimeout(() => { if (u) u.focus(); }, 200);
+}
+
+function showLoginScreen() {
+  document.body.classList.remove('logged-in');
+  const el = $('#loginScreen');
+  if (el) el.style.display = '';
+  setTimeout(() => { const u = $('#loginUser'); if (u) u.focus(); }, 300);
+}
+function hideLoginScreen() {
+  document.body.classList.add('logged-in');
+  const el = $('#loginScreen');
+  if (el) el.style.display = 'none';
+}
+
+function updateUserBadge() {
+  const badge = $('#userBadge');
+  const nameEl = $('#userName');
+  if (!badge || !nameEl) return;
+  if (currentUser) {
+    badge.style.display = '';
+    nameEl.innerHTML = (currentUser.isAdmin ? '👑 ' : '👤 ') + esc(currentUser.username);
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+/** Détermine si l'utilisateur connecté peut accéder à une route */
+function canAccess(r) {
+  if (!currentUser) return false;
+  if (currentUser.isAdmin) return true;
+  return !RESTRICTED_ROUTES.includes(r);
+}
+
+/** Route par défaut selon le rôle */
+function defaultRoute() {
+  return currentUser?.isAdmin ? 'dashboard' : 'orders';
+}
+
+/* ========================================================================
    ÉTAT / PERSISTANCE
    ======================================================================== */
-const STORAGE_KEY = 'elecgest.v12';
+const STORAGE_KEY = 'elecgest.v14';
 const FIREBASE_CONFIG_KEY = 'elecgest.firebase.config';
 
-/* ---- Configuration Firebase par défaut (fournie par l'utilisateur) ---- */
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDYYDZ3eSX2Eo3at20kpsFM2bHo0h15S9k",
   authDomain: "elecgest-86ee0.firebaseapp.com",
@@ -346,7 +493,6 @@ const DEFAULT_FIREBASE_CONFIG = {
   measurementId: "G-3KZC7CYCXB"
 };
 
-/* URLs candidates pour Realtime Database (essayées dans l'ordre) */
 function candidateDatabaseUrls(projectId) {
   return [
     `https://${projectId}-default-rtdb.firebaseio.com`,
@@ -383,7 +529,6 @@ function seedState() {
   ];
 
   const sellers = [{ id: uid(), nom: 'Karim' }, { id: uid(), nom: 'Sofiane' }];
-
   const suppliers = [
     { id: uid(), nom: 'Électro Import SARL',  tel: '0550 11 22 33', email: 'contact@electroimport.dz', adresse: 'Alger' },
     { id: uid(), nom: 'Sofelec Distribution', tel: '0661 44 55 66', email: 'info@sofelec.dz',          adresse: 'Oran' },
@@ -409,7 +554,7 @@ function seedState() {
     if (verse > 0) {
       payments.push({
         id: uid(), clientId: o.clientId, date, montant: verse, mode: 'Espèces',
-        note: 'Versement à la commande ' + o.num, allocations: [{ orderId: o.id, montant: verse }]
+        note: 'Versement ' + o.num, allocations: [{ orderId: o.id, montant: verse }]
       });
     }
   }
@@ -428,7 +573,7 @@ function seedState() {
 
   return {
     settings: { entreprise: 'ÉlectroPro Distribution', devise: 'DA', tva: 0, adresse: 'Zone industrielle, Alger', tel: '0550 00 00 00' },
-    sellers, suppliers, clients, products, orders, payments
+    sellers, suppliers, clients, products, orders, payments, accounts: []
   };
 }
 
@@ -438,6 +583,7 @@ function loadLocalState() {
     if (raw) {
       const s = JSON.parse(raw);
       if (!Array.isArray(s.suppliers)) s.suppliers = [];
+      if (!Array.isArray(s.accounts)) s.accounts = [];
       return s;
     }
   } catch (e) { console.warn(e); }
@@ -450,7 +596,7 @@ let state = loadLocalState();
 function saveLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
 /* ========================================================================
-   SYNCHRONISATION TEMPS RÉEL — Firebase Realtime Database
+   SYNCHRONISATION FIREBASE
    ======================================================================== */
 let firebaseDb = null;
 let lastSynced = null;
@@ -460,15 +606,12 @@ let renderTimeout = null;
 let pendingRefresh = false;
 let listeners = [];
 
-/** Renvoie la config Firebase : celle sauvegardée, sinon la config par défaut */
 function getConfig() {
   try {
     const raw = localStorage.getItem(FIREBASE_CONFIG_KEY);
     if (raw) {
       const cfg = JSON.parse(raw);
-      if (!cfg.databaseURL && cfg.projectId) {
-        cfg.databaseURL = `https://${cfg.projectId}-default-rtdb.firebaseio.com`;
-      }
+      if (!cfg.databaseURL && cfg.projectId) cfg.databaseURL = `https://${cfg.projectId}-default-rtdb.firebaseio.com`;
       return cfg;
     }
   } catch(e) {}
@@ -479,26 +622,19 @@ function getConfig() {
 
 function setSyncStatus(status, label) {
   syncStatus = status;
-  const b = $('#syncBadge');
-  const t = $('#syncText');
-  if (!b || !t) return;
-  b.className = status;
-  const labels = {
-    local: 'Local',
-    connecting: 'Connexion...',
-    syncing: 'Synchro...',
-    synced: 'Synchronisé',
-    error: 'Erreur'
-  };
-  t.textContent = label || labels[status] || status;
-  const titles = {
-    local: 'Mode local — cliquez pour configurer',
-    connecting: 'Connexion au serveur...',
-    syncing: 'Envoi des données...',
-    synced: 'Toutes les données sont synchronisées',
-    error: 'Erreur de synchronisation — cliquez pour vérifier'
-  };
-  b.title = titles[status] || '';
+  const b = $('#syncBadge'), t = $('#syncText');
+  if (b && t) {
+    b.className = status;
+    t.textContent = label || ({ local: 'Local', connecting: 'Connexion...', syncing: 'Synchro...', synced: 'Synchronisé', error: 'Erreur' })[status];
+  }
+  const ls = $('#loginStatus'), lst = $('#loginStatusText');
+  if (ls && lst) {
+    ls.className = 'login-status ' + status;
+    lst.textContent = ({
+      local: 'Mode local', connecting: 'Connexion au serveur...',
+      syncing: 'Synchronisation...', synced: 'Connecté au serveur', error: 'Serveur inaccessible'
+    })[status] || status;
+  }
 }
 
 function loadScript(src) {
@@ -506,7 +642,7 @@ function loadScript(src) {
     const s = document.createElement('script');
     s.src = src;
     s.onload = resolve;
-    s.onerror = () => reject(new Error('Échec du chargement : ' + src));
+    s.onerror = () => reject(new Error('Échec : ' + src));
     document.head.appendChild(s);
   });
 }
@@ -519,42 +655,28 @@ async function loadFirebaseSDK() {
   ]);
 }
 
-/** Teste une databaseURL en essayant une lecture légère */
 async function testDatabaseUrl(url) {
   return new Promise((resolve) => {
     try {
       const tempAppName = 'test-' + Date.now();
       const tempApp = firebase.initializeApp({ databaseURL: url }, tempAppName);
       const db = firebase.database(tempApp);
-      const timeout = setTimeout(() => {
-        try { tempApp.delete(); } catch(e){}
-        resolve(false);
-      }, 4000);
-
+      const timeout = setTimeout(() => { try { tempApp.delete(); } catch(e){} resolve(false); }, 4000);
       db.ref('.info/connected').once('value').then(() => {
-        clearTimeout(timeout);
-        try { tempApp.delete(); } catch(e){}
-        resolve(true);
+        clearTimeout(timeout); try { tempApp.delete(); } catch(e){} resolve(true);
       }).catch(() => {
-        clearTimeout(timeout);
-        try { tempApp.delete(); } catch(e){}
-        resolve(false);
+        clearTimeout(timeout); try { tempApp.delete(); } catch(e){} resolve(false);
       });
-    } catch(e) {
-      resolve(false);
-    }
+    } catch(e) { resolve(false); }
   });
 }
 
 async function findWorkingDatabaseUrl(config) {
-  // D'abord essayer l'URL fournie
   if (config.databaseURL) {
     const ok = await testDatabaseUrl(config.databaseURL);
     if (ok) return config.databaseURL;
   }
-  // Sinon essayer les URLs candidates
-  const candidates = candidateDatabaseUrls(config.projectId);
-  for (const url of candidates) {
+  for (const url of candidateDatabaseUrls(config.projectId)) {
     if (url === config.databaseURL) continue;
     const ok = await testDatabaseUrl(url);
     if (ok) return url;
@@ -564,62 +686,41 @@ async function findWorkingDatabaseUrl(config) {
 
 async function initSync() {
   const config = getConfig();
-  if (!config.projectId) {
-    setSyncStatus('local');
-    return false;
-  }
+  if (!config.projectId) { setSyncStatus('local'); return false; }
   setSyncStatus('connecting');
   try {
     await loadFirebaseSDK();
-
-    // Chercher une databaseURL valide
     const workingUrl = await findWorkingDatabaseUrl(config);
-    if (!workingUrl) {
-      throw new Error(
-        'Impossible de se connecter à la base de données.\n\n' +
-        'Vérifiez que Realtime Database est activée sur :\n' +
-        'console.firebase.google.com/project/' + config.projectId + '/database\n\n' +
-        'Si elle existe, copiez son URL (ex. https://' + config.projectId + '-default-rtdb.firebaseio.com) et collez-la dans Paramètres → Synchronisation.'
-      );
-    }
-
-    // Sauvegarder l'URL qui fonctionne
+    if (!workingUrl) throw new Error('Aucune databaseURL accessible. Activez Realtime Database.');
     config.databaseURL = workingUrl;
     localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(config));
-
-    // Initialiser l'app principale
     if (!firebase.apps.length || !firebase.apps.find(a => a.name === '[DEFAULT]')) {
       firebase.initializeApp(config);
-    } else {
-      // Rien à faire, app déjà initialisée
     }
     firebaseDb = firebase.database();
-
     await pullFromFirebase();
     setupRealtimeListeners();
     setSyncStatus('synced');
     return true;
   } catch (e) {
     console.error('Sync init error:', e);
-    setSyncStatus('error', 'Erreur');
-    toast(e.message, 'err');
+    setSyncStatus('error');
     return false;
   }
 }
 
 async function pullFromFirebase() {
-  const [sSnap, pSnap, cSnap, oSnap, paySnap, vSnap, fSnap] = await Promise.all([
+  const [sSnap, pSnap, cSnap, oSnap, paySnap, vSnap, fSnap, aSnap] = await Promise.all([
     firebaseDb.ref('elecgest/settings').once('value'),
     firebaseDb.ref('elecgest/products').once('value'),
     firebaseDb.ref('elecgest/clients').once('value'),
     firebaseDb.ref('elecgest/orders').once('value'),
     firebaseDb.ref('elecgest/payments').once('value'),
     firebaseDb.ref('elecgest/sellers').once('value'),
-    firebaseDb.ref('elecgest/suppliers').once('value')
+    firebaseDb.ref('elecgest/suppliers').once('value'),
+    firebaseDb.ref('elecgest/accounts').once('value')
   ]);
-
-  const hasRemoteData = pSnap.exists() || cSnap.exists() || oSnap.exists();
-
+  const hasRemoteData = pSnap.exists() || cSnap.exists() || oSnap.exists() || aSnap.exists();
   if (hasRemoteData) {
     state.settings = sSnap.val() || state.settings;
     state.products = Object.values(pSnap.val() || {});
@@ -628,6 +729,7 @@ async function pullFromFirebase() {
     state.payments = Object.values(paySnap.val() || {});
     state.sellers = Object.values(vSnap.val() || {});
     state.suppliers = Object.values(fSnap.val() || {});
+    state.accounts = Object.values(aSnap.val() || {});
     saveLocal();
     lastSynced = JSON.parse(JSON.stringify(state));
   } else {
@@ -645,6 +747,7 @@ async function pushFullState() {
   state.payments.forEach(p => updates['elecgest/payments/' + p.id] = p);
   state.sellers.forEach(s => updates['elecgest/sellers/' + s.id] = s);
   (state.suppliers || []).forEach(s => updates['elecgest/suppliers/' + s.id] = s);
+  (state.accounts || []).forEach(a => updates['elecgest/accounts/' + a.id] = a);
   await firebaseDb.ref().update(updates);
 }
 
@@ -654,94 +757,96 @@ async function pushDiff() {
   try {
     const updates = {};
     let hasChanges = false;
-
     if (JSON.stringify(state.settings) !== JSON.stringify(lastSynced.settings)) {
-      updates['elecgest/settings'] = state.settings;
-      hasChanges = true;
+      updates['elecgest/settings'] = state.settings; hasChanges = true;
     }
-
-    const colls = ['products', 'clients', 'orders', 'payments', 'sellers', 'suppliers'];
+    const colls = ['products', 'clients', 'orders', 'payments', 'sellers', 'suppliers', 'accounts'];
     colls.forEach(coll => {
       const current = state[coll] || [];
       const last = lastSynced[coll] || [];
       const lastMap = new Map(last.map(x => [x.id, x]));
       const currentIds = new Set(current.map(x => x.id));
-
       current.forEach(item => {
         const oldItem = lastMap.get(item.id);
         if (!oldItem || JSON.stringify(item) !== JSON.stringify(oldItem)) {
-          updates['elecgest/' + coll + '/' + item.id] = item;
-          hasChanges = true;
+          updates['elecgest/' + coll + '/' + item.id] = item; hasChanges = true;
         }
       });
-
       last.forEach(item => {
         if (!currentIds.has(item.id)) {
-          updates['elecgest/' + coll + '/' + item.id] = null;
-          hasChanges = true;
+          updates['elecgest/' + coll + '/' + item.id] = null; hasChanges = true;
         }
       });
     });
-
     if (hasChanges) await firebaseDb.ref().update(updates);
     lastSynced = JSON.parse(JSON.stringify(state));
     setSyncStatus('synced');
   } catch (e) {
     console.error('Push error:', e);
     setSyncStatus('error');
-    toast('Erreur d\'envoi : ' + e.message, 'err');
   }
 }
 
 function setupRealtimeListeners() {
   listeners.forEach(l => { try { l.ref.off(l.event, l.cb); } catch(e){} });
   listeners = [];
-
-  function bind(ref, event, cb) {
-    ref.on(event, cb);
-    listeners.push({ ref, event, cb });
-  }
+  function bind(ref, event, cb) { ref.on(event, cb); listeners.push({ ref, event, cb }); }
 
   bind(firebaseDb.ref('elecgest/settings'), 'value', snap => {
     const v = snap.val();
     if (v && JSON.stringify(v) !== JSON.stringify(state.settings)) {
-      state.settings = v;
-      saveLocal();
-      scheduleRender();
+      state.settings = v; saveLocal(); scheduleRender();
     }
   });
 
-  const colls = ['products', 'clients', 'orders', 'payments', 'sellers', 'suppliers'];
+  const colls = ['products', 'clients', 'orders', 'payments', 'sellers', 'suppliers', 'accounts'];
   colls.forEach(coll => {
     const ref = firebaseDb.ref('elecgest/' + coll);
-
     bind(ref, 'child_added', snap => {
-      const item = snap.val();
-      if (!item) return;
+      const item = snap.val(); if (!item) return;
       if (!state[coll].find(x => x.id === item.id)) {
-        state[coll].push(item);
-        saveLocal();
+        state[coll].push(item); saveLocal();
+        // Mise à jour du rôle si c'est mon compte
+        if (coll === 'accounts' && currentUser && item.id === currentUser.id) {
+          currentUser.isAdmin = !!item.isAdmin;
+          currentUser.username = item.username;
+          localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+          updateUserBadge();
+          // Si le rôle a changé vers non-admin et route interdite, rediriger
+          if (!canAccess(route)) { route = defaultRoute(); render(); return; }
+        }
         scheduleRender();
       }
     });
-
     bind(ref, 'child_changed', snap => {
-      const item = snap.val();
-      if (!item) return;
+      const item = snap.val(); if (!item) return;
       const idx = state[coll].findIndex(x => x.id === item.id);
       if (idx >= 0 && JSON.stringify(state[coll][idx]) !== JSON.stringify(item)) {
-        state[coll][idx] = item;
-        saveLocal();
-        scheduleRender();
+        state[coll][idx] = item; saveLocal(); scheduleRender();
+        if (coll === 'accounts' && currentUser && item.id === currentUser.id) {
+          const wasAdmin = currentUser.isAdmin;
+          currentUser.isAdmin = !!item.isAdmin;
+          currentUser.username = item.username;
+          localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+          updateUserBadge();
+          if (wasAdmin !== currentUser.isAdmin) {
+            if (!canAccess(route)) { route = defaultRoute(); }
+            render();
+            toast('Votre rôle a été modifié', 'warn');
+            return;
+          }
+        }
       }
     });
-
     bind(ref, 'child_removed', snap => {
-      const item = snap.val();
-      if (!item) return;
+      const item = snap.val(); if (!item) return;
       state[coll] = state[coll].filter(x => x.id !== item.id);
-      saveLocal();
-      scheduleRender();
+      saveLocal(); scheduleRender();
+      if (coll === 'accounts' && currentUser && item.id === currentUser.id) {
+        toast('Votre compte a été supprimé.', 'err');
+        logout();
+        showLoginScreen();
+      }
     });
   });
 }
@@ -751,10 +856,9 @@ function scheduleRender() {
   renderTimeout = setTimeout(() => {
     const hasOpenModal = $('#modalRoot').classList.contains('open');
     const isEditing = (route === 'new-order' && draft && draft.lignes.length > 0) || hasOpenModal;
-
     if (isEditing) {
       pendingRefresh = true;
-      toast('🔄 Mises à jour reçues — terminez votre saisie', 'warn');
+      toast('🔄 Mises à jour reçues', 'warn');
       return;
     }
     render();
@@ -770,10 +874,7 @@ function save() {
     pushFullState().then(() => {
       lastSynced = JSON.parse(JSON.stringify(state));
       setSyncStatus('synced');
-    }).catch(err => {
-      console.error(err);
-      setSyncStatus('error');
-    });
+    }).catch(err => { console.error(err); setSyncStatus('error'); });
   }
 }
 
@@ -812,7 +913,6 @@ function allocate(clientId, montant) {
     .map(o => ({ o, net: orderTotals(o).net, paid: paidMap[o.id] || 0 }))
     .filter(x => x.net - x.paid > 0.009)
     .sort((a, b) => a.o.date.localeCompare(b.o.date) || a.o.num.localeCompare(b.o.num));
-
   let rest = Number(montant) || 0;
   const allocs = [];
   for (const x of list) {
@@ -845,9 +945,7 @@ function canBeDelivered(order) {
   order.lignes.forEach(l => {
     const p = state.products.find(x => x.id === l.productId);
     if (!p) return;
-    if (p.stock < 0) {
-      blockers.push({ nom: p.nom, ref: p.ref, stockActuel: p.stock, manque: Math.abs(p.stock), image: p.image });
-    }
+    if (p.stock < 0) blockers.push({ nom: p.nom, ref: p.ref, stockActuel: p.stock, manque: Math.abs(p.stock), image: p.image });
   });
   return { ok: blockers.length === 0, blockers };
 }
@@ -856,9 +954,7 @@ function checkAvailability(lignes) {
   lignes.forEach(l => {
     const p = state.products.find(x => x.id === l.productId);
     if (!p) return;
-    if (l.qte > p.stock) {
-      ruptures.push({ nom: p.nom, ref: p.ref, qteDemandee: l.qte, stockDispo: p.stock, manque: l.qte - p.stock, image: p.image, productId: p.id });
-    }
+    if (l.qte > p.stock) ruptures.push({ nom: p.nom, ref: p.ref, qteDemandee: l.qte, stockDispo: p.stock, manque: l.qte - p.stock, image: p.image, productId: p.id });
   });
   return ruptures;
 }
@@ -874,7 +970,7 @@ function loadExcelJS() {
     const script = document.createElement('script');
     script.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
     script.onload = () => resolve(window.ExcelJS);
-    script.onerror = () => { _excelJsPromise = null; reject(new Error('Impossible de charger ExcelJS')); };
+    script.onerror = () => { _excelJsPromise = null; reject(new Error('Échec ExcelJS')); };
     document.head.appendChild(script);
   });
   return _excelJsPromise;
@@ -908,8 +1004,7 @@ async function imageToBase64Png(src) {
         const canvas = document.createElement('canvas');
         canvas.width = size; canvas.height = size;
         const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
         ctx.drawImage(img, 0, 0, size, size);
         resolve(canvas.toDataURL('image/png').slice('data:image/png;base64,'.length));
       } catch (e) { resolve(null); }
@@ -920,9 +1015,9 @@ async function imageToBase64Png(src) {
 }
 async function exportStockXlsx() {
   const btn = $('#btnExportExcel');
-  if (btn) { btn.disabled = true; btn.dataset.orig = btn.textContent; btn.textContent = '⏳ Export...'; }
+  if (btn) { btn.disabled = true; btn.dataset.orig = btn.textContent; btn.textContent = '⏳...'; }
   try {
-    toast('Préparation de l\'export...', 'ok');
+    toast('Préparation...', 'ok');
     const ExcelJS = await loadExcelJS();
     const wb = new ExcelJS.Workbook();
     wb.creator = state.settings.entreprise || 'ElecGest';
@@ -959,21 +1054,18 @@ async function exportStockXlsx() {
     }
     const buffer = await wb.xlsx.writeBuffer();
     downloadBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'stock-' + todayISO() + '.xlsx');
-    toast(state.products.length + ' article(s) exportés ✅');
-  } catch (err) {
-    toast('Erreur d\'export : ' + err.message, 'err');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.orig || '⬇️ Exporter Excel'; }
-  }
+    toast(state.products.length + ' articles exportés ✅');
+  } catch (err) { toast('Erreur : ' + err.message, 'err'); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.orig || '⬇️ Exporter Excel'; } }
 }
 async function importStockXlsx(file) {
   try {
-    toast('Lecture du fichier...', 'ok');
+    toast('Lecture...', 'ok');
     const ExcelJS = await loadExcelJS();
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await file.arrayBuffer());
     const ws = wb.getWorksheet(1) || wb.worksheets[0];
-    if (!ws) throw new Error('Aucune feuille trouvée');
+    if (!ws) throw new Error('Aucune feuille');
     const imagesByRow = {};
     try {
       (ws.getImages() || []).forEach(img => {
@@ -1025,8 +1117,8 @@ async function importStockXlsx(file) {
         return isNaN(n) ? 0 : n;
       };
       products.push({
-        id: uid(), ref: String(getVal('ref') || '').trim() || '',
-        nom, cat: String(getVal('cat') || '').trim() || 'Divers',
+        id: uid(), ref: String(getVal('ref') || '').trim() || '', nom,
+        cat: String(getVal('cat') || '').trim() || 'Divers',
         prixAchat: parseNum(getVal('pa')), prixVente: parseNum(getVal('pv')),
         stock: parseNum(getVal('stock')), stockMin: parseNum(getVal('seuil')),
         image: imagesByRow[rowNumber] || placeholder(nom, 210),
@@ -1038,48 +1130,31 @@ async function importStockXlsx(file) {
       <p style="margin-top:0">Le fichier contient <b>${products.length}</b> article(s).</p>
       <div style="background:var(--panel2);border-radius:11px;padding:14px">
         <div style="margin-bottom:12px"><b>🔄 Remplacer</b><div class="muted" style="font-size:12.5px;margin-top:3px">Écrase le catalogue.</div></div>
-        <div><b>🔀 Fusionner</b><div class="muted" style="font-size:12.5px;margin-top:3px">Met à jour par référence, ajoute les nouveaux.</div></div>
+        <div><b>🔀 Fusionner</b><div class="muted" style="font-size:12.5px;margin-top:3px">Met à jour par référence.</div></div>
       </div>
     `, `<button class="btn ghost" data-close>Annuler</button>
         <button class="btn" id="impMerge">🔀 Fusionner</button>
         <button class="btn primary" id="impReplace">🔄 Remplacer</button>`);
     function finalizeRefs() {
       let maxRef = 0;
-      state.products.forEach(p => {
-        const n = parseInt(String(p.ref || ''), 10);
-        if (!isNaN(n) && n > maxRef) maxRef = n;
-      });
+      state.products.forEach(p => { const n = parseInt(String(p.ref || ''), 10); if (!isNaN(n) && n > maxRef) maxRef = n; });
       let nextNum = maxRef + 1;
       products.forEach(p => { if (!p.ref) p.ref = String(nextNum++); });
     }
-    $('#impReplace').onclick = () => {
-      finalizeRefs();
-      state.products = products;
-      save(); closeModal(); render();
-      toast(products.length + ' article(s) importés', 'ok');
-    };
+    $('#impReplace').onclick = () => { finalizeRefs(); state.products = products; save(); closeModal(); render(); toast('Importés', 'ok'); };
     $('#impMerge').onclick = () => {
       let added = 0, updated = 0, maxRef = 0;
-      state.products.forEach(p => {
-        const n = parseInt(String(p.ref || ''), 10);
-        if (!isNaN(n) && n > maxRef) maxRef = n;
-      });
+      state.products.forEach(p => { const n = parseInt(String(p.ref || ''), 10); if (!isNaN(n) && n > maxRef) maxRef = n; });
       let nextNum = maxRef + 1;
       products.forEach(imp => {
         if (!imp.ref) imp.ref = String(nextNum++);
         const existing = state.products.find(p => p.ref && imp.ref && p.ref.toLowerCase() === imp.ref.toLowerCase());
-        if (existing) {
-          Object.assign(existing, { nom: imp.nom, cat: imp.cat, prixAchat: imp.prixAchat, prixVente: imp.prixVente, stock: imp.stock, stockMin: imp.stockMin, image: imp.image, desc: imp.desc });
-          updated++;
-        } else { state.products.push(imp); added++; }
+        if (existing) { Object.assign(existing, { nom: imp.nom, cat: imp.cat, prixAchat: imp.prixAchat, prixVente: imp.prixVente, stock: imp.stock, stockMin: imp.stockMin, image: imp.image, desc: imp.desc }); updated++; }
+        else { state.products.push(imp); added++; }
       });
-      save(); closeModal(); render();
-      toast(added + ' ajouté(s), ' + updated + ' mis à jour', 'ok');
+      save(); closeModal(); render(); toast(added + ' ajouté(s), ' + updated + ' mis à jour', 'ok');
     };
-  } catch (err) {
-    console.error(err);
-    toast('Erreur : ' + err.message, 'err');
-  }
+  } catch (err) { console.error(err); toast('Erreur : ' + err.message, 'err'); }
 }
 
 /* ========================================================================
@@ -1087,7 +1162,7 @@ async function importStockXlsx(file) {
    ======================================================================== */
 function printOrder(orderId) {
   const o = state.orders.find(x => x.id === orderId);
-  if (!o) return toast('Document introuvable', 'err');
+  if (!o) return toast('Introuvable', 'err');
   const isAchat = o.type === 'achat';
   const t = orderTotals(o);
   const paidMap = paidByOrderMap();
@@ -1181,8 +1256,7 @@ function printOrder(orderId) {
   </body></html>`;
   const w = window.open('', '_blank', 'width=850,height=950');
   if (!w) { toast('Autorisez les popups', 'err'); return; }
-  w.document.write(html);
-  w.document.close();
+  w.document.write(html); w.document.close();
 }
 
 /* ========================================================================
@@ -1193,21 +1267,17 @@ function deliveryModal(o) {
   const currentDate = o.dateLivraison || (o.livre ? todayISO() : '');
   const check = isAchat ? { ok: true, blockers: [] } : canBeDelivered(o);
   const blocked = !isAchat && !check.ok;
-
   const blockHTML = blocked ? `
     <div class="field col-span">
       <div style="background:rgba(239,68,68,.1);border:1px solid var(--danger);border-radius:11px;padding:12px">
-        <b style="color:var(--danger);display:block;margin-bottom:8px">⛔ Livraison impossible — stock négatif</b>
+        <b style="color:var(--danger);display:block;margin-bottom:8px">⛔ Livraison impossible</b>
         ${check.blockers.map(r => `<div style="font-size:12.5px;margin-top:4px">• <b>${esc(r.nom)}</b> — stock : <span style="color:var(--danger);font-weight:800">${r.stockActuel}</span></div>`).join('')}
-        <div class="hint danger" style="margin-top:8px">Réapprovisionnez via un bon d'achat.</div>
       </div>
     </div>` : '';
-
   openModal(`Livraison — ${esc(o.num)}`, `
     <div class="form-grid">
       ${blockHTML}
-      <div class="field col-span">
-        <label>Statut</label>
+      <div class="field col-span"><label>Statut</label>
         <select id="dlv-status" ${blocked ? 'disabled' : ''}>
           <option value="0" ${!o.livre ? 'selected' : ''}>⏳ En attente</option>
           <option value="1" ${o.livre ? 'selected' : ''} ${blocked ? 'disabled' : ''}>✅ ${isAchat ? 'Reçu' : 'Livré'}</option>
@@ -1218,15 +1288,10 @@ function deliveryModal(o) {
     </div>
   `, `<button class="btn ghost" data-close>Annuler</button>
       <button class="btn primary" id="dlv-save" ${blocked ? 'disabled' : ''}>✅ Enregistrer</button>`);
-
   $('#dlv-save').onclick = () => {
     if (blocked) return toast('Stock négatif', 'err');
     const wasLivre = !!o.livre;
     const nowLivre = $('#dlv-status').value === '1';
-    if (!isAchat && nowLivre) {
-      const checkNow = canBeDelivered(o);
-      if (!checkNow.ok) return toast('⛔ Stock négatif', 'err');
-    }
     o.livre = nowLivre;
     o.dateLivraison = $('#dlv-date').value || (nowLivre ? todayISO() : '');
     o.noteLivraison = $('#dlv-note').value || '';
@@ -1238,7 +1303,7 @@ function deliveryModal(o) {
       });
     }
     save(); closeModal(); render();
-    toast(nowLivre ? '✅ Livré' : '⏳ En attente');
+    toast(nowLivre ? '✅' : '⏳');
   };
 }
 
@@ -1350,7 +1415,18 @@ const TITLES = {
 };
 
 let route = 'dashboard';
-function setRoute(r) { route = r; window.scrollTo({ top: 0 }); pendingRefresh = false; render(); }
+
+function setRoute(r) {
+  // Vérification des permissions
+  if (!canAccess(r)) {
+    toast('Accès refusé — réservé aux administrateurs', 'err');
+    r = defaultRoute();
+  }
+  route = r;
+  window.scrollTo({ top: 0 });
+  pendingRefresh = false;
+  render();
+}
 
 document.addEventListener('click', e => {
   const r = e.target.closest('[data-route]');
@@ -1381,10 +1457,19 @@ document.addEventListener('change', e => {
 });
 
 /* ========================================================================
-   RENDER PRINCIPAL
+   RENDER PRINCIPAL — avec filtrage de la navigation par rôle
    ======================================================================== */
 function render() {
-  $('#nav').innerHTML = NAV.map(([k, ic, lbl]) =>
+  // Si l'utilisateur n'a pas accès à la route courante, on redirige
+  if (!canAccess(route)) {
+    route = defaultRoute();
+  }
+
+  updateUserBadge();
+
+  // Filtrer la navigation selon le rôle
+  const allowedNav = NAV.filter(([k]) => canAccess(k));
+  $('#nav').innerHTML = allowedNav.map(([k, ic, lbl]) =>
     `<button class="nav-item ${route === k ? 'active' : ''}" data-route="${k}"><span class="ic">${ic}</span><span>${lbl}</span></button>`
   ).join('');
 
@@ -1408,7 +1493,7 @@ function render() {
 }
 
 /* ========================================================================
-   1. TABLEAU DE BORD
+   1. TABLEAU DE BORD (admin seulement)
    ======================================================================== */
 function viewDashboard() {
   const ventes = state.orders.filter(o => o.type === 'vente');
@@ -1418,12 +1503,10 @@ function viewDashboard() {
   const reste = ca - encaisse;
   const nonLivrees = ventes.filter(o => !o.livre).length;
   const alertes = state.products.filter(p => p.stock <= p.stockMin);
-
   const months = [];
   for (let i = 5; i >= 0; i--) {
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
-    const key = d.toISOString().slice(0, 7);
-    months.push({ key, label: d.toLocaleDateString('fr-FR', { month: 'short' }), val: 0 });
+    months.push({ key: d.toISOString().slice(0, 7), label: d.toLocaleDateString('fr-FR', { month: 'short' }), val: 0 });
   }
   ventes.forEach(o => {
     const m = months.find(x => x.key === o.date.slice(0, 7));
@@ -1439,7 +1522,6 @@ function viewDashboard() {
     <div class="kpi ${reste > 0 ? 'danger' : 'ok'}"><div class="lbl">Reste à recouvrer</div><div class="val">${money(reste)}</div><div class="sub">Créances</div></div>
     <div class="kpi ${nonLivrees ? 'warn' : 'ok'}"><div class="lbl">À livrer</div><div class="val">${nonLivrees}</div><div class="sub">commandes</div></div>
   </div>
-
   <div class="split" style="margin-bottom:16px">
     <section class="card">
       <h2><span class="dot"></span>Évolution (6 mois)</h2>
@@ -1456,11 +1538,9 @@ function viewDashboard() {
           <img src="${p.image}" alt="">
           <div style="flex:1"><b>${esc(p.nom)}</b><br><small>Réf. #${esc(p.ref)}</small></div>
           <span class="badge ${p.stock < 0 ? 'danger' : p.stock === 0 ? 'danger' : 'warn'}">${p.stock < 0 ? '⛔ ' + p.stock : p.stock}</span>
-        </div>`).join('')}</div>`
-      : `<p class="muted" style="margin:0">✅ Aucune alerte</p>`}
+        </div>`).join('')}</div>` : `<p class="muted" style="margin:0">✅ Aucune alerte</p>`}
     </section>
   </div>
-
   <div class="split">
     <section class="card">
       <h2><span class="dot"></span>Dernières commandes</h2>
@@ -1475,12 +1555,10 @@ function viewDashboard() {
             <td>${esc(clientName(o.clientId))}</td>
             <td class="num"><b>${money(orderTotals(o).net)}</b></td>
             <td><span class="badge ${st.k}">${st.label}</span></td>
-            <td>${o.livre
-              ? `<span class="dlv-chip ok">✅ Livré</span>`
-              : canDeliver
-                ? '<span class="dlv-chip pending">⏳ En attente</span>'
-                : '<span class="dlv-chip blocked">⛔ Stock négatif</span>'}</td>
-            <td><button class="icon-btn" title="Imprimer" data-quickprint="${o.id}">🖨</button></td>
+            <td>${o.livre ? `<span class="dlv-chip ok">✅ Livré</span>`
+              : canDeliver ? '<span class="dlv-chip pending">⏳ En attente</span>'
+              : '<span class="dlv-chip blocked">⛔ Stock négatif</span>'}</td>
+            <td><button class="icon-btn" data-quickprint="${o.id}">🖨</button></td>
           </tr>`;
         }).join('') : `<tr><td colspan="7" class="empty">Aucune commande</td></tr>`}</tbody>
       </table></div>
@@ -1494,7 +1572,7 @@ function viewDashboard() {
           || '<li class="muted" style="justify-content:center">Aucune donnée</li>'}
       </ul>
       <div style="margin-top:14px;display:flex;gap:9px">
-        <button class="btn w100" data-route="clients">Voir les clients</button>
+        <button class="btn w100" data-route="clients">Clients</button>
         <button class="btn w100 primary" data-route="reports">Rapports</button>
       </div>
     </section>
@@ -1507,7 +1585,7 @@ function viewDashboard() {
 let draft = null;
 function newDraft() {
   return {
-    type: 'vente', date: todayISO(), vendeur: state.sellers[0]?.nom || '',
+    type: 'vente', date: todayISO(), vendeur: currentUser?.username || '',
     clientId: '', clientNom: '', lignes: [], remise: 0, verse: 0, livre: false, note: ''
   };
 }
@@ -1522,7 +1600,7 @@ function viewNewOrder() {
         <h2><span class="dot"></span>Sélection des produits</h2>
         <div class="field ac-wrap">
           <label>Rechercher un article</label>
-          <input id="prodSearch" placeholder="Ex : disjoncteur, 1, LED..." autocomplete="off">
+          <input id="prodSearch" placeholder="Ex : disjoncteur, 1..." autocomplete="off">
           <div class="ac-list" id="prodList"></div>
         </div>
         <div class="tbl-wrap" style="margin-top:14px">
@@ -1533,12 +1611,13 @@ function viewNewOrder() {
         </div>
       </section>
     </div>
-
     <section class="card">
       <h2><span class="dot"></span>Informations de vente</h2>
       <div class="form-grid" style="grid-template-columns:1fr">
-        <div class="field"><label>Vendeur</label>
-          <select id="f-vendeur">${state.sellers.map(s => `<option ${s.nom === d.vendeur ? 'selected' : ''}>${esc(s.nom)}</option>`).join('')}</select>
+        <div class="field">
+          <label>Vendeur</label>
+          <input value="${esc(currentUser?.username || '')}" readonly style="background:var(--panel2);font-weight:800;color:var(--accent)">
+          <div class="hint">🔒 Défini par votre compte</div>
         </div>
         <div class="field">
           <label>Client</label>
@@ -1550,7 +1629,7 @@ function viewNewOrder() {
         </div>
         <div class="field"><label>Date</label><input type="date" id="f-date" value="${d.date}"></div>
         <div class="field"><label>Remise (${state.settings.devise})</label><input type="number" id="f-remise" min="0" step="0.01" value="${d.remise}"></div>
-        <div class="field"><label>Montant versé (${state.settings.devise})</label><input type="number" id="f-verse" min="0" step="0.01" value="${d.verse}"></div>
+        <div class="field"><label>Versé (${state.settings.devise})</label><input type="number" id="f-verse" min="0" step="0.01" value="${d.verse}"></div>
         <div class="field"><label>Livraison</label>
           <label class="switch"><input type="checkbox" id="f-livre" ${d.livre ? 'checked' : ''}><span></span> Commande livrée</label>
           <div class="hint" id="livreHint"></div>
@@ -1559,7 +1638,6 @@ function viewNewOrder() {
       </div>
     </section>
   </div>
-
   <section class="card" style="margin-top:16px">
     <h2><span class="dot"></span>Récapitulatif</h2>
     <div id="totalsBox">${totalsHTML(d)}</div>
@@ -1600,7 +1678,6 @@ function totalsHTML(d) {
     ${ruptures.length ? `<div style="background:rgba(245,158,11,.12);border:1px solid var(--warn);border-radius:11px;padding:12px;margin-bottom:12px">
       <b style="color:var(--warn);display:block;margin-bottom:6px">ℹ️ Stock insuffisant</b>
       ${ruptures.map(r => `<div style="font-size:12.5px;margin-top:3px">• <b>${esc(r.nom)}</b> : demandé ${r.qteDemandee}, dispo ${r.stockDispo}</div>`).join('')}
-      <div class="hint danger" style="margin-top:8px">Livraison bloquée tant que le stock est négatif.</div>
     </div>` : ''}
     <div class="totbox">
       <div class="totrow"><span>Sous-total</span><b>${money(brut)}</b></div>
@@ -1641,7 +1718,7 @@ function bindNewOrder() {
           html: `<div style="width:34px;height:34px;border-radius:9px;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0">${esc(c.nom[0])}</div>
                  <div><b>${esc(c.nom)}</b><small>${esc(c.tel || '—')} · solde ${money(clientBalance(c.id))}</small></div>`
         }));
-      list.push({ create: q, cls: 'create', html: `＋ Créer le client « ${esc(cInput.value.trim())} »` });
+      list.push({ create: q, cls: 'create', html: `＋ Créer « ${esc(cInput.value.trim())} »` });
       return list;
     },
     it => {
@@ -1660,7 +1737,6 @@ function bindNewOrder() {
     });
 
   cInput.addEventListener('input', () => { d.clientId = ''; d.clientNom = cInput.value; updateClientInfo(); });
-
   function updateClientInfo() {
     const info = $('#clientInfo');
     if (!info) return;
@@ -1679,7 +1755,6 @@ function bindNewOrder() {
     else { hint.className = 'hint'; hint.textContent = ''; }
   }
 
-  $('#f-vendeur').onchange = e => { d.vendeur = e.target.value; };
   $('#f-date').onchange = e => { d.date = e.target.value; };
   $('#f-remise').oninput = e => { d.remise = +e.target.value || 0; refreshTotals(); };
   $('#f-verse').oninput = e => { d.verse = +e.target.value || 0; refreshTotals(); };
@@ -1721,9 +1796,6 @@ function bindNewOrder() {
     e.target.value = v;
     refreshDraft();
   }, true);
-  linesBody.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.classList.contains('qty')) { e.preventDefault(); e.target.blur(); }
-  });
 
   $('#btnReset').onclick = () => { draft = newDraft(); render(); toast('Réinitialisé'); };
   $('#btnSaveOrder').onclick = saveOrder;
@@ -1742,7 +1814,7 @@ function refreshTotals() {
 
 function saveOrder() {
   const d = draft;
-  if (!d.lignes.length) return toast('Ajoutez au moins un article', 'err');
+  if (!d.lignes.length) return toast('Ajoutez un article', 'err');
   const ruptures = checkAvailability(d.lignes);
   let clientId = d.clientId;
   if (!clientId) {
@@ -1753,8 +1825,8 @@ function saveOrder() {
   }
   const order = {
     id: uid(), type: 'vente', num: nextNum('vente'), date: d.date,
-    clientId, vendeur: d.vendeur, remise: +d.remise || 0,
-    livre: false, dateLivraison: '', noteLivraison: '',
+    clientId, vendeur: currentUser?.username || 'Inconnu',
+    remise: +d.remise || 0, livre: false, dateLivraison: '', noteLivraison: '',
     note: d.note || '', lignes: d.lignes.map(l => ({ ...l })),
     createdAt: new Date().toISOString()
   };
@@ -1776,8 +1848,7 @@ function saveOrder() {
     });
   }
   save();
-  if (ruptures.length) toast('Commande ' + order.num + ' — ⚠ stock négatif', 'warn');
-  else toast('Commande ' + order.num + ' enregistrée ✅');
+  toast('Commande ' + order.num + ' enregistrée ✅');
   draft = null;
   setRoute('orders');
 }
@@ -1810,7 +1881,6 @@ function viewOrders() {
   });
   const nbPending = state.orders.filter(o => o.type === 'vente' && !o.livre).length;
   const nbBlocked = state.orders.filter(o => o.type === 'vente' && !o.livre && !canBeDelivered(o).ok).length;
-
   return `
   <section class="card">
     <div class="toolbar">
@@ -1853,15 +1923,14 @@ function viewOrders() {
           <td><span class="badge ${st.k}">${st.label}</span></td>
           <td>${o.livre
             ? `<span class="dlv-chip ok">✅ Livré${o.dateLivraison ? ' <small>· ' + fmtDate(o.dateLivraison) + '</small>' : ''}</span>`
-            : canDeliver
-              ? '<span class="dlv-chip pending">⏳ En attente</span>'
-              : '<span class="dlv-chip blocked">⛔ Stock négatif</span>'}</td>
+            : canDeliver ? '<span class="dlv-chip pending">⏳ En attente</span>'
+            : '<span class="dlv-chip blocked">⛔ Stock négatif</span>'}</td>
           <td style="white-space:nowrap">
-            <button class="icon-btn" title="Détails" data-act="view" data-id="${o.id}">👁</button>
-            <button class="icon-btn" title="Imprimer" data-act="print" data-id="${o.id}">🖨</button>
-            <button class="icon-btn" title="Encaisser" data-act="pay" data-id="${o.id}">💰</button>
-            <button class="icon-btn" title="Livraison" data-act="toggle" data-id="${o.id}">🚚</button>
-            <button class="icon-btn danger" title="Supprimer" data-act="del" data-id="${o.id}">🗑</button>
+            <button class="icon-btn" data-act="view" data-id="${o.id}">👁</button>
+            <button class="icon-btn" data-act="print" data-id="${o.id}">🖨</button>
+            <button class="icon-btn" data-act="pay" data-id="${o.id}">💰</button>
+            <button class="icon-btn" data-act="toggle" data-id="${o.id}">🚚</button>
+            <button class="icon-btn danger" data-act="del" data-id="${o.id}">🗑</button>
           </td>
         </tr>`;
       }).join('') : `<tr><td colspan="11" class="empty">Aucune commande</td></tr>`}</tbody>
@@ -1917,7 +1986,6 @@ function orderDetailModal(o) {
   const st = orderStatus(o, paidMap);
   const check = canBeDelivered(o);
   const payments = state.payments.filter(p => (p.allocations || []).some(a => a.orderId === o.id));
-
   openModal(`Commande ${esc(o.num)}`, `
     <div class="grid g2" style="margin-bottom:14px">
       <div class="totrow"><span>Client</span><b>${esc(clientName(o.clientId))}</b></div>
@@ -1953,7 +2021,6 @@ function orderDetailModal(o) {
       <button class="btn" id="dlgDelivery">🚚 Livraison</button>
       <button class="btn" id="dlgPrint">🖨 Imprimer</button>
       <button class="btn primary" id="dlgPay">💰 Encaisser</button>`);
-
   $('#dlgPay').onclick = () => { closeModal(); setTimeout(() => payOrderModal(o), 200); };
   $('#dlgPrint').onclick = () => printOrder(o.id);
   $('#dlgDelivery').onclick = () => { closeModal(); setTimeout(() => deliveryModal(o), 200); };
@@ -1978,22 +2045,20 @@ function payOrderModal(o) {
       <div class="field"><label>Note</label><input id="pay-note"></div>
     </div>
   `, `<button class="btn ghost" data-close>Annuler</button><button class="btn ok" id="pay-save">✅ Valider</button>`);
-
   $('#pay-save').onclick = () => {
     const m = +$('#pay-m').value || 0;
-    if (m <= 0) return toast('Montant invalide', 'err');
+    if (m <= 0) return toast('Invalide', 'err');
     state.payments.push({
       id: uid(), clientId: o.clientId, date: $('#pay-d').value || todayISO(),
       montant: m, mode: $('#pay-mode').value, note: $('#pay-note').value,
       allocations: [{ orderId: o.id, montant: m }]
     });
-    save(); closeModal(); render();
-    toast('Encaissement ' + money(m));
+    save(); closeModal(); render(); toast('Encaissé');
   };
 }
 
 /* ========================================================================
-   4. BONS D'ACHAT — SANS référence
+   4. BONS D'ACHAT
    ======================================================================== */
 let purchaseDraft = null;
 function newPurchaseDraft() {
@@ -2003,18 +2068,15 @@ function newPurchaseDraft() {
 function viewPurchases() {
   if (!purchaseDraft) purchaseDraft = newPurchaseDraft();
   const d = purchaseDraft;
-
   let rows = state.orders.filter(o => o.type === 'achat');
   const q = ui.purchases.q.toLowerCase();
   if (q) rows = rows.filter(o => (o.num + ' ' + (o.fournisseur || '')).toLowerCase().includes(q));
   if (ui.purchases.dlv === 'delivered') rows = rows.filter(o => o.livre);
   if (ui.purchases.dlv === 'pending') rows = rows.filter(o => !o.livre);
   rows = applySort(rows, 'purchases', {
-    num: o => o.num, date: o => o.date, fournisseur: o => o.fournisseur,
-    livre: o => o.livre ? 1 : 0
+    num: o => o.num, date: o => o.date, fournisseur: o => o.fournisseur, livre: o => o.livre ? 1 : 0
   });
   const nbPending = state.orders.filter(o => o.type === 'achat' && !o.livre).length;
-
   return `
   <div class="split">
     <section class="card">
@@ -2036,19 +2098,17 @@ function viewPurchases() {
           <td><b>${esc(o.num)}</b></td>
           <td>${fmtDate(o.date)}</td>
           <td>${esc(o.fournisseur || '—')}</td>
-          <td>${o.livre
-            ? `<span class="dlv-chip ok">✅ Reçu${o.dateLivraison ? ' <small>· ' + fmtDate(o.dateLivraison) + '</small>' : ''}</span>`
+          <td>${o.livre ? `<span class="dlv-chip ok">✅ Reçu${o.dateLivraison ? ' <small>· ' + fmtDate(o.dateLivraison) + '</small>' : ''}</span>`
             : '<span class="dlv-chip pending">⏳ En attente</span>'}</td>
           <td>${o.lignes.length}</td>
           <td style="white-space:nowrap">
-            <button class="icon-btn" title="Imprimer" data-pprint="${o.id}">🖨</button>
-            <button class="icon-btn" title="Livraison" data-pdlv="${o.id}">🚚</button>
-            <button class="icon-btn danger" title="Supprimer" data-delpur="${o.id}">🗑</button>
+            <button class="icon-btn" data-pprint="${o.id}">🖨</button>
+            <button class="icon-btn" data-pdlv="${o.id}">🚚</button>
+            <button class="icon-btn danger" data-delpur="${o.id}">🗑</button>
           </td>
         </tr>`).join('') : `<tr><td colspan="6" class="empty">Aucun bon d'achat</td></tr>`}</tbody>
       </table></div>
     </section>
-
     <section class="card">
       <h2><span class="dot"></span>Nouveau bon d'achat</h2>
       <div class="form-grid" style="grid-template-columns:1fr">
@@ -2085,7 +2145,6 @@ function purchaseLinesHTML(d) {
   if (!d.lignes.length) return `<tr><td colspan="3" class="empty">Aucun article</td></tr>`;
   return d.lignes.map((l, i) => {
     const p = state.products.find(x => x.id === l.productId) || {};
-    // ⚠️ Pas de référence dans les bons d'achat
     return `<tr>
       <td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>Stock actuel : ${p.stock}</small></div></div></td>
       <td class="num">${qtyStepperHTML(l.qte, `data-pidx="${i}"`)}</td>
@@ -2096,7 +2155,6 @@ function purchaseLinesHTML(d) {
 
 function bindPurchases() {
   const d = purchaseDraft;
-
   const fInput = $('#pur-four'), fList = $('#pur-four-ac');
   setupAutocomplete(fInput, fList,
     q => {
@@ -2119,16 +2177,13 @@ function bindPurchases() {
         toast('Fournisseur créé');
       } else { fInput.value = it.s.nom; d.fournisseur = it.s.nom; }
     });
-
   fInput.addEventListener('input', () => { d.fournisseur = fInput.value; });
 
   const pInput = $('#pur-prod'), pList = $('#pur-list');
   setupAutocomplete(pInput, pList,
     q => state.products.filter(p => (p.nom + ' ' + p.ref).toLowerCase().includes(q)).slice(0, 8)
       .map(p => ({
-        p,
-        // ⚠️ Pas de référence dans le dropdown du bon d'achat
-        html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>Stock : ${p.stock}</small></div>`
+        p, html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>Stock : ${p.stock}</small></div>`
       })),
     it => {
       const ex = d.lignes.find(l => l.productId === it.p.id);
@@ -2177,15 +2232,11 @@ function bindPurchases() {
     $('#purLines').innerHTML = purchaseLinesHTML(d);
     render();
   }, true);
-  purLines.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.classList.contains('qty')) { e.preventDefault(); e.target.blur(); }
-  });
 
   $('#pur-save').onclick = () => {
     if (!d.lignes.length) return toast('Ajoutez un article', 'err');
     const nomFour = (fInput.value || '').trim();
     if (!nomFour) return toast('Indiquez le fournisseur', 'err');
-    d.fournisseur = nomFour;
     state.suppliers = state.suppliers || [];
     if (!state.suppliers.some(s => s.nom.toLowerCase() === nomFour.toLowerCase())) {
       state.suppliers.push({ id: uid(), nom: nomFour, tel: '', email: '', adresse: '' });
@@ -2203,9 +2254,8 @@ function bindPurchases() {
         if (p) p.stock += l.qte;
       });
     }
-    save();
-    purchaseDraft = null;
-    toast('Bon d\'achat ' + o.num + ' enregistré');
+    save(); purchaseDraft = null;
+    toast('Bon ' + o.num + ' enregistré');
     render();
   };
 
@@ -2215,7 +2265,7 @@ function bindPurchases() {
     if (o) deliveryModal(o);
   });
   $$('[data-delpur]').forEach(b => b.onclick = () => {
-    if (!confirm('Supprimer ce bon ?')) return;
+    if (!confirm('Supprimer ?')) return;
     const o = state.orders.find(x => x.id === b.dataset.delpur);
     if (o.livre) {
       o.lignes.forEach(l => {
@@ -2224,7 +2274,7 @@ function bindPurchases() {
       });
     }
     state.orders = state.orders.filter(x => x.id !== o.id);
-    save(); render(); toast('Bon supprimé', 'warn');
+    save(); render(); toast('Supprimé', 'warn');
   });
 }
 
@@ -2244,13 +2294,12 @@ function viewStock() {
   });
   const valTotale = state.products.reduce((s, p) => s + p.stock * p.prixAchat, 0);
   const nbNegatifs = state.products.filter(p => p.stock < 0).length;
-
   return `
   <section class="card">
     <div class="toolbar">
       <div class="search"><input data-search="stock" value="${esc(ui.stock.q)}" placeholder="Rechercher..."></div>
       <select data-filter="stock.cat">
-        <option value="all">Toutes catégories</option>
+        <option value="all">Toutes</option>
         ${cats.map(c => `<option ${ui.stock.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
       </select>
       <span class="badge info">Valeur : ${money(valTotale)}</span>
@@ -2282,8 +2331,7 @@ function viewStock() {
           <td class="num"><b>${money(p.prixVente)}</b></td>
           <td class="num"><b class="${p.stock < 0 ? 'stock-neg' : ''}">${p.stock}</b><br><small class="muted">seuil ${p.stockMin}</small></td>
           <td class="num">${money(p.stock * p.prixAchat)}</td>
-          <td>${p.stock < 0
-            ? '<span class="badge danger">⛔ Négatif</span>'
+          <td>${p.stock < 0 ? '<span class="badge danger">⛔ Négatif</span>'
             : p.stock === 0 ? '<span class="badge danger">Rupture</span>'
             : alerte ? '<span class="badge warn">Bas</span>' : '<span class="badge ok">OK</span>'}</td>
           <td style="white-space:nowrap">
@@ -2310,8 +2358,7 @@ function bindStock() {
   };
   $$('[data-edit]').forEach(b => b.onclick = e => { e.stopPropagation(); productModal(b.dataset.edit); });
   $$('[data-proddetail]').forEach(b => b.onclick = e => {
-    const id = b.dataset.proddetail;
-    if (!id) return;
+    const id = b.dataset.proddetail; if (!id) return;
     productDetailModal(id);
   });
   $$('[data-delprod]').forEach(b => b.onclick = e => {
@@ -2341,8 +2388,7 @@ function productDetailModal(id) {
   state.orders.filter(o => o.type === 'vente').forEach(o => o.lignes.forEach(l => {
     if (l.productId === p.id) { qteVendue += l.qte; caArticle += (l.prix || 0) * l.qte; }
   }));
-
-  openModal(`Fiche article — Réf. #${esc(p.ref)}`, `
+  openModal(`Fiche — Réf. #${esc(p.ref)}`, `
     <div class="prod-detail">
       <img src="${p.image}" class="thumb-hero">
       <div class="prod-detail-info">
@@ -2363,17 +2409,15 @@ function productDetailModal(id) {
       </div>
     </div>
   `, `<button class="btn ghost" data-close>Fermer</button>
-      <button class="btn" id="dRestock">📥 Entrée stock</button>
+      <button class="btn" id="dRestock">📥 Stock</button>
       <button class="btn primary" id="dEdit">✏️ Modifier</button>`);
-
   $('#dEdit').onclick = () => { closeModal(); setTimeout(() => productModal(p.id), 180); };
   $('#dRestock').onclick = () => {
     const qte = prompt(`Quantité :`, '10');
     if (qte === null) return;
     const n = parseInt(qte, 10);
     if (isNaN(n) || n <= 0) return toast('Invalide', 'err');
-    p.stock += n; save(); closeModal(); render();
-    toast(`+${n}`);
+    p.stock += n; save(); closeModal(); render(); toast(`+${n}`);
   };
 }
 
@@ -2383,7 +2427,6 @@ function productModal(id) {
     ? state.products.find(x => x.id === id)
     : { id: null, ref: nextRefNumber(), nom: '', cat: '', prixAchat: 0, prixVente: 0, stock: 0, stockMin: 0, image: placeholder('?', 210), desc: '' };
   let img = p.image;
-
   openModal(id ? 'Modifier' : 'Nouvel article', `
     <div class="form-grid">
       <div class="field ac-wrap col-span">
@@ -2404,7 +2447,7 @@ function productModal(id) {
       <div class="field"><label>Prix achat</label><input type="number" id="p-pa" value="${p.prixAchat}"></div>
       <div class="field"><label>Prix vente</label><input type="number" id="p-pv" value="${p.prixVente}"></div>
       <div class="field"><label>Stock</label><input type="number" id="p-st" value="${p.stock}"></div>
-      <div class="field"><label>Seuil alerte</label><input type="number" id="p-sm" value="${p.stockMin}"></div>
+      <div class="field"><label>Seuil</label><input type="number" id="p-sm" value="${p.stockMin}"></div>
       <div class="field col-span"><label>Photo</label>
         <div class="img-row">
           <img id="p-prev" src="${img}" class="thumb-lg">
@@ -2417,7 +2460,6 @@ function productModal(id) {
       <div class="field col-span"><label>Description</label><textarea id="p-desc">${esc(p.desc)}</textarea></div>
     </div>
   `, `<button class="btn ghost" data-close>Annuler</button><button class="btn primary" id="p-save">Enregistrer</button>`);
-
   const nomInput = $('#p-nom'), nomList = $('#p-nom-ac');
   setupAutocomplete(nomInput, nomList,
     q => state.products
@@ -2436,11 +2478,9 @@ function productModal(id) {
       $('#p-st').value = x.stock ?? 0;
       $('#p-sm').value = x.stockMin ?? 0;
       $('#p-desc').value = x.desc || '';
-      img = x.image;
-      $('#p-prev').src = img;
+      img = x.image; $('#p-prev').src = img;
       toast('Pré-rempli');
     });
-
   const catInput = $('#p-cat'), catList = $('#p-cat-ac');
   setupAutocomplete(catInput, catList,
     q => {
@@ -2449,11 +2489,7 @@ function productModal(id) {
       list.push({ create: q, cls: 'create', html: `＋ Créer « ${esc(catInput.value.trim())} »` });
       return list;
     },
-    it => {
-      if (it.create) catInput.value = catInput.value.trim();
-      else catInput.value = it.c;
-    });
-
+    it => { if (it.create) catInput.value = catInput.value.trim(); else catInput.value = it.c; });
   $('#p-file').onchange = e => {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
@@ -2463,7 +2499,6 @@ function productModal(id) {
   $('#p-url').onchange = e => {
     if (e.target.value.trim()) { img = e.target.value.trim(); $('#p-prev').src = img; }
   };
-
   $('#p-save').onclick = () => {
     const nom = $('#p-nom').value.trim();
     if (!nom) return toast('Nom obligatoire', 'err');
@@ -2472,12 +2507,9 @@ function productModal(id) {
     const data = {
       ref: refToUse, nom,
       cat: $('#p-cat').value.trim() || 'Divers',
-      prixAchat: +$('#p-pa').value || 0,
-      prixVente: +$('#p-pv').value || 0,
-      stock: +$('#p-st').value || 0,
-      stockMin: +$('#p-sm').value || 0,
-      image: img || placeholder(nom, 210),
-      desc: $('#p-desc').value.trim()
+      prixAchat: +$('#p-pa').value || 0, prixVente: +$('#p-pv').value || 0,
+      stock: +$('#p-st').value || 0, stockMin: +$('#p-sm').value || 0,
+      image: img || placeholder(nom, 210), desc: $('#p-desc').value.trim()
     };
     if (id) Object.assign(p, data);
     else state.products.push({ id: uid(), ...data });
@@ -2502,7 +2534,6 @@ function viewClients() {
     solde: c => clientBalance(c.id)
   });
   const totalCreances = state.clients.reduce((s, c) => s + Math.max(0, clientBalance(c.id)), 0);
-
   return `
   <section class="card">
     <div class="toolbar">
@@ -2589,7 +2620,6 @@ function globalPayModal(clientId) {
     .map(o => ({ o, net: orderTotals(o).net, paid: paidMap[o.id] || 0 }))
     .filter(x => x.net - x.paid > 0.009)
     .sort((a, b) => a.o.date.localeCompare(b.o.date));
-
   openModal(`Règlement — ${esc(c.nom)}`, `
     <div class="totbox" style="margin-top:0;margin-bottom:14px">
       <div class="totrow big"><span>Solde dû</span><b>${money(bal)}</b></div>
@@ -2603,10 +2633,9 @@ function globalPayModal(clientId) {
       </div>
       <div class="field"><label>Note</label><input id="gp-note"></div>
     </div>
-    <h4 style="margin:16px 0 8px">Répartition automatique</h4>
+    <h4 style="margin:16px 0 8px">Répartition auto</h4>
     <div id="gp-preview"></div>
   `, `<button class="btn ghost" data-close>Annuler</button><button class="btn ok" id="gp-save">✅ Valider</button>`);
-
   function preview() {
     const m = +$('#gp-m').value || 0;
     const allocs = allocate(clientId, m);
@@ -2622,17 +2651,16 @@ function globalPayModal(clientId) {
   }
   $('#gp-m').oninput = preview;
   preview();
-
   $('#gp-save').onclick = () => {
     const m = +$('#gp-m').value || 0;
-    if (m <= 0) return toast('Montant invalide', 'err');
+    if (m <= 0) return toast('Invalide', 'err');
     const allocs = allocate(clientId, m);
     state.payments.push({
       id: uid(), clientId, date: $('#gp-d').value || todayISO(),
-      montant: m, mode: $('#gp-mode').value, note: $('#gp-note').value || 'Règlement global',
+      montant: m, mode: $('#gp-mode').value, note: $('#gp-note').value || 'Règlement',
       allocations: allocs
     });
-    save(); closeModal(); render(); toast('Règlement enregistré');
+    save(); closeModal(); render(); toast('Enregistré');
   };
 }
 
@@ -2732,7 +2760,6 @@ function newPaymentModal() {
     </div>
     <label class="switch" style="margin-top:10px"><input type="checkbox" id="np-fifo" checked><span></span> Répartition auto</label>
   `, `<button class="btn ghost" data-close>Annuler</button><button class="btn ok" id="np-save">✅ Enregistrer</button>`);
-
   let selected = null;
   const inp = $('#np-client'), lst = $('#np-list');
   setupAutocomplete(inp, lst,
@@ -2744,11 +2771,10 @@ function newPaymentModal() {
       $('#np-info').innerHTML = `Solde dû : <b style="color:var(--danger)">${money(clientBalance(selected.id))}</b>`;
       $('#np-m').value = Math.max(0, clientBalance(selected.id)).toFixed(2);
     });
-
   $('#np-save').onclick = () => {
     if (!selected) return toast('Sélectionnez un client', 'err');
     const m = +$('#np-m').value || 0;
-    if (m <= 0) return toast('Montant invalide', 'err');
+    if (m <= 0) return toast('Invalide', 'err');
     const allocs = $('#np-fifo').checked ? allocate(selected.id, m) : [{ orderId: null, montant: m }];
     state.payments.push({
       id: uid(), clientId: selected.id, date: $('#np-d').value || todayISO(),
@@ -2759,7 +2785,7 @@ function newPaymentModal() {
 }
 
 /* ========================================================================
-   8. RAPPORTS
+   8. RAPPORTS (admin seulement)
    ======================================================================== */
 function viewReports() {
   const r = ui.reports;
@@ -2775,7 +2801,6 @@ function viewReports() {
     if (p) marge += ((l.prix || 0) - p.prixAchat) * l.qte;
   }));
   marge -= ventes.reduce((s, o) => s + (o.remise || 0), 0);
-
   const prodMap = {};
   ventes.forEach(o => o.lignes.forEach(l => {
     const k = l.productId || l.nom;
@@ -2783,17 +2808,14 @@ function viewReports() {
     prodMap[k].qte += l.qte; prodMap[k].ca += (l.prix || 0) * l.qte;
   }));
   const topProd = Object.values(prodMap).sort((a, b) => b.ca - a.ca).slice(0, 6);
-
   const vendeursMap = {};
   ventes.forEach(o => {
     const k = o.vendeur || 'Non défini';
     if (!vendeursMap[k]) vendeursMap[k] = { nb: 0, ca: 0 };
     vendeursMap[k].nb++; vendeursMap[k].ca += orderTotals(o).net;
   });
-
   const creances = state.clients.map(c => ({ c, solde: clientBalance(c.id) }))
     .filter(x => x.solde > 0.009).sort((a, b) => b.solde - a.solde);
-
   return `
   <section class="card" style="margin-bottom:16px">
     <div class="toolbar">
@@ -2871,7 +2893,6 @@ function bindReports() {
     exportCSV('rapport-commandes.csv', rows);
   };
 }
-
 function exportCSV(filename, rows) {
   const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -2881,7 +2902,7 @@ function exportCSV(filename, rows) {
 }
 
 /* ========================================================================
-   9. PARAMÈTRES
+   9. PARAMÈTRES (admin seulement)
    ======================================================================== */
 function viewSettings() {
   const s = state.settings;
@@ -2891,7 +2912,7 @@ function viewSettings() {
   <div class="split">
     <div class="grid" style="gap:16px">
       <section class="card">
-        <h2><span class="dot"></span>Informations</h2>
+        <h2><span class="dot"></span>Informations entreprise</h2>
         <div class="form-grid">
           <div class="field col-span"><label>Nom</label><input id="s-ent" value="${esc(s.entreprise)}"></div>
           <div class="field"><label>Devise</label><input id="s-dev" value="${esc(s.devise)}"></div>
@@ -2902,15 +2923,40 @@ function viewSettings() {
       </section>
 
       <section class="card">
-        <h2><span class="dot"></span>🌐 Synchronisation temps réel</h2>
-        <p class="muted" style="margin-top:0;font-size:12.5px">Statut : <b>${
-          syncStatus === 'synced' ? '✅ Connecté' :
-          syncStatus === 'error' ? '⚠️ Erreur' :
-          syncStatus === 'connecting' ? '⏳ Connexion...' :
-          syncStatus === 'syncing' ? '⏳ Synchro...' : '💾 Local'
-        }</b></p>
-        ${firebaseDb ? `<p class="muted" style="margin-top:0;font-size:12px">URL : <code>${esc(cfg.databaseURL || '')}</code></p>` : ''}
+        <h2><span class="dot"></span>👥 Comptes vendeurs</h2>
+        <p class="muted" style="margin-top:0;font-size:12.5px">
+          Les deux comptes admin (👑) sont verrouillés. Vous pouvez créer et supprimer des comptes vendeurs.
+        </p>
+        <ul class="list-clean" style="margin-bottom:14px">
+          ${state.accounts.map(acc => {
+            const isSeed = ADMIN_SEED.some(x => x.id === acc.id);
+            return `<li>
+              <span>${acc.isAdmin ? '👑' : '👤'} ${esc(acc.username)}${isSeed ? ' <span style="font-size:10px;color:var(--muted)">🔒 Admin</span>' : ''}</span>
+              ${!isSeed ? `<button class="icon-btn danger" data-delacc="${acc.id}" title="Supprimer">✕</button>` : ''}
+            </li>`;
+          }).join('')}
+        </ul>
 
+        <h4 style="margin:16px 0 8px;font-size:13px">➕ Créer un compte vendeur</h4>
+        <div class="form-grid" style="grid-template-columns:1fr">
+          <div class="field"><label>Nom d'utilisateur</label><input id="newAccUser" placeholder="Ex: Ahmed"></div>
+          <div class="field"><label>Mot de passe</label><input type="password" id="newAccPass" placeholder="Min. 4 caractères"></div>
+          <div class="field"><label>Confirmer</label><input type="password" id="newAccConfirm" placeholder="Retapez"></div>
+        </div>
+        <button class="btn primary w100" id="newAccBtn" style="margin-top:12px">＋ Créer le compte</button>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>🌐 Synchronisation</h2>
+        <p class="muted" style="margin-top:0;font-size:12.5px">
+          Statut : <b>${
+            syncStatus === 'synced' ? '✅ Connecté' :
+            syncStatus === 'error' ? '⚠️ Erreur' :
+            syncStatus === 'connecting' ? '⏳ Connexion...' :
+            syncStatus === 'syncing' ? '⏳ Synchro...' : '💾 Local'
+          }</b>
+        </p>
+        ${firebaseDb ? `<p class="muted" style="margin-top:0;font-size:12px">URL : <code>${esc(cfg.databaseURL || '')}</code></p>` : ''}
         <div class="field col-span">
           <label>Configuration Firebase (JSON)</label>
           <textarea id="fb-config" style="min-height:160px;font-family:monospace;font-size:11px">${esc(cfgText)}</textarea>
@@ -2919,24 +2965,6 @@ function viewSettings() {
           <button class="btn primary" id="fb-connect">🔗 Connecter</button>
           <button class="btn" id="fb-reload">🔄 Reconnecter</button>
           <button class="btn danger" id="fb-disconnect">❌ Déconnecter</button>
-        </div>
-
-        <div class="hint warn" style="margin-top:12px">
-          ⚠️ Si la connexion échoue, activez <b>Realtime Database</b> dans la console Firebase :
-          <a href="https://console.firebase.google.com/project/elecgest-86ee0/database" target="_blank" style="color:var(--accent)">console.firebase.google.com/project/elecgest-86ee0/database</a>
-          puis copiez l'URL affichée (ex. <code>https://elecgest-86ee0-default-rtdb.firebaseio.com</code>) et collez-la dans le champ <code>databaseURL</code> ci-dessus.
-        </div>
-      </section>
-
-      <section class="card">
-        <h2><span class="dot"></span>Vendeurs</h2>
-        <ul class="list-clean">
-          ${state.sellers.map(v => `<li><span>👤 ${esc(v.nom)}</span>
-            <button class="icon-btn danger" data-delseller="${v.id}">✕</button></li>`).join('')}
-        </ul>
-        <div style="display:flex;gap:9px;margin-top:12px">
-          <input id="newSeller" placeholder="Nom" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
-          <button class="btn primary" id="addSeller">Ajouter</button>
         </div>
       </section>
 
@@ -2976,10 +3004,10 @@ function viewSettings() {
           <li><span>Articles</span><b>${state.products.length}</b></li>
           <li><span>Clients</span><b>${state.clients.length}</b></li>
           <li><span>Fournisseurs</span><b>${(state.suppliers || []).length}</b></li>
+          <li><span>Comptes</span><b>${state.accounts.length}</b></li>
           <li><span>Commandes</span><b>${state.orders.filter(o => o.type === 'vente').length}</b></li>
           <li><span>Bons d'achat</span><b>${state.orders.filter(o => o.type === 'achat').length}</b></li>
           <li><span>Versements</span><b>${state.payments.length}</b></li>
-          <li><span>Prochaine réf.</span><b>#${nextRefNumber()}</b></li>
         </ul>
       </section>
     </div>
@@ -2995,6 +3023,48 @@ function bindSettings() {
     save(); render(); toast('Enregistré');
   };
 
+  const newAccBtn = $('#newAccBtn');
+  if (newAccBtn) {
+    newAccBtn.onclick = async () => {
+      if (!currentUser?.isAdmin) return toast('Accès refusé', 'err');
+      const username = $('#newAccUser').value.trim();
+      const pwd = $('#newAccPass').value;
+      const confirm = $('#newAccConfirm').value;
+      if (!username) return toast('Nom d\'utilisateur requis', 'err');
+      if (username.length < 2) return toast('Nom trop court', 'err');
+      if (!pwd || pwd.length < 4) return toast('Mot de passe trop court (min 4)', 'err');
+      if (pwd !== confirm) return toast('Mots de passe différents', 'err');
+      if (state.accounts.some(a => a.username.toLowerCase() === username.toLowerCase())) {
+        return toast('Ce nom d\'utilisateur existe déjà', 'err');
+      }
+      newAccBtn.disabled = true;
+      newAccBtn.textContent = '⏳ Création...';
+      try {
+        const hash = await sha256(pwd);
+        state.accounts.push({
+          id: uid(), username, passwordHash: hash, isAdmin: false,
+          createdAt: new Date().toISOString()
+        });
+        save(); render();
+        toast('Compte « ' + username + ' » créé ✅');
+      } catch(e) {
+        toast('Erreur : ' + e.message, 'err');
+      } finally {
+        newAccBtn.disabled = false;
+        newAccBtn.textContent = '＋ Créer le compte';
+      }
+    };
+  }
+  $$('[data-delacc]').forEach(b => b.onclick = () => {
+    if (!currentUser?.isAdmin) return toast('Accès refusé', 'err');
+    const acc = state.accounts.find(a => a.id === b.dataset.delacc);
+    if (!acc) return;
+    if (ADMIN_SEED.some(x => x.id === acc.id)) return toast('Compte admin verrouillé', 'err');
+    if (!confirm('Supprimer le compte « ' + acc.username + ' » ?')) return;
+    state.accounts = state.accounts.filter(a => a.id !== acc.id);
+    save(); render(); toast('Compte supprimé', 'warn');
+  });
+
   $('#fb-connect').onclick = async () => {
     const txt = $('#fb-config').value.trim();
     if (!txt) return toast('Config vide', 'err');
@@ -3005,11 +3075,8 @@ function bindSettings() {
       toast('Connexion...', 'ok');
       await initSync();
       render();
-    } catch(e) {
-      toast('Erreur : ' + e.message, 'err');
-    }
+    } catch(e) { toast('Erreur : ' + e.message, 'err'); }
   };
-
   $('#fb-reload').onclick = async () => {
     if (firebaseDb) {
       listeners.forEach(l => { try { l.ref.off(l.event, l.cb); } catch(e){} });
@@ -3021,7 +3088,6 @@ function bindSettings() {
     await initSync();
     render();
   };
-
   $('#fb-disconnect').onclick = () => {
     if (!confirm('Se déconnecter de Firebase ?')) return;
     if (firebaseDb) {
@@ -3033,22 +3099,11 @@ function bindSettings() {
     lastSynced = null;
     localStorage.removeItem(FIREBASE_CONFIG_KEY);
     setSyncStatus('local');
-    toast('Déconnecté', 'warn');
     render();
   };
 
-  $('#addSeller').onclick = () => {
-    const n = $('#newSeller').value.trim();
-    if (!n) return toast('Nom vide', 'err');
-    state.sellers.push({ id: uid(), nom: n });
-    save(); render(); toast('Ajouté');
-  };
-  $$('[data-delseller]').forEach(b => b.onclick = () => {
-    state.sellers = state.sellers.filter(v => v.id !== b.dataset.delseller);
-    save(); render(); toast('Supprimé', 'warn');
-  });
-
-  $('#addSupplier').onclick = () => {
+  const addSup = $('#addSupplier');
+  if (addSup) addSup.onclick = () => {
     const n = $('#newSupplier').value.trim();
     if (!n) return toast('Nom vide', 'err');
     state.suppliers = state.suppliers || [];
@@ -3061,7 +3116,8 @@ function bindSettings() {
     save(); render(); toast('Supprimé', 'warn');
   });
 
-  $('#darkToggle').onchange = e => {
+  const dt = $('#darkToggle');
+  if (dt) dt.onchange = e => {
     document.documentElement.dataset.theme = e.target.checked ? 'dark' : 'light';
     localStorage.setItem('elecgest.theme', document.documentElement.dataset.theme);
     updateThemeBtn();
@@ -3084,58 +3140,152 @@ function bindSettings() {
         const data = JSON.parse(ev.target.result);
         if (!data.products || !data.clients) throw new Error('Format invalide');
         if (!Array.isArray(data.suppliers)) data.suppliers = [];
+        if (!Array.isArray(data.accounts)) data.accounts = [];
         state = data; save(); render(); toast('Importé ✅');
       } catch (err) { toast('Fichier invalide', 'err'); }
     };
     r.readAsText(f);
   };
   $('#btnReset').onclick = () => {
-    if (!confirm('Tout réinitialiser ?')) return;
+    if (!confirm('Tout réinitialiser ? Les comptes seront préservés.')) return;
+    const keepAccounts = state.accounts;
     localStorage.removeItem(STORAGE_KEY);
     state = loadLocalState();
+    state.accounts = keepAccounts;
     draft = null; purchaseDraft = null;
     save(); render(); toast('Réinitialisé', 'warn');
   };
 }
 
 /* ========================================================================
-   THEME
+   THEME / LOGOUT / SYNC BADGE
    ======================================================================== */
 function updateThemeBtn() {
   const dark = document.documentElement.dataset.theme === 'dark';
-  $('#themeBtn').textContent = dark ? '☀️ Mode clair' : '🌙 Mode sombre';
+  const btn = $('#themeBtn');
+  if (btn) btn.textContent = dark ? '☀️' : '🌙';
 }
 (function initTheme() {
   const t = localStorage.getItem('elecgest.theme') || 'light';
   document.documentElement.dataset.theme = t;
 })();
-$('#themeBtn').onclick = () => {
-  const cur = document.documentElement.dataset.theme;
-  document.documentElement.dataset.theme = cur === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('elecgest.theme', document.documentElement.dataset.theme);
-  updateThemeBtn();
-};
+const themeBtnEl = $('#themeBtn');
+if (themeBtnEl) {
+  themeBtnEl.onclick = () => {
+    const cur = document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('elecgest.theme', document.documentElement.dataset.theme);
+    updateThemeBtn();
+  };
+}
+const logoutBtnEl = $('#logoutBtn');
+if (logoutBtnEl) {
+  logoutBtnEl.onclick = () => {
+    if (!confirm('Se déconnecter ?')) return;
+    logout();
+    showLoginScreen();
+  };
+}
+const syncBadgeEl = $('#syncBadge');
+if (syncBadgeEl) {
+  syncBadgeEl.onclick = () => {
+    if (syncStatus === 'local' || syncStatus === 'error') {
+      if (canAccess('settings')) setRoute('settings');
+      else toast('Synchronisation gérée par les administrateurs', 'warn');
+    } else {
+      toast('Synchronisé ✅');
+    }
+  };
+}
 
-$('#syncBadge').onclick = () => {
-  if (syncStatus === 'local' || syncStatus === 'error') {
-    setRoute('settings');
-  } else {
-    toast('Synchronisé ✅');
-  }
-};
+/* ========================================================================
+   LOGIN FORM
+   ======================================================================== */
+const loginFormEl = $('#loginForm');
+if (loginFormEl) {
+  loginFormEl.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const user = $('#loginUser').value.trim();
+    const pass = $('#loginPass').value;
+    const err = $('#loginError');
+    const btn = $('#loginSubmitBtn');
+    err.classList.remove('show');
+    if (!user || !pass) {
+      err.textContent = 'Remplissez tous les champs';
+      err.classList.add('show');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Connexion...';
+    try {
+      const ok = await attemptLogin(user, pass);
+      if (ok) {
+        // Rediriger vers une route autorisée
+        route = defaultRoute();
+        $('#loginUser').value = '';
+        $('#loginPass').value = '';
+        hideLoginScreen();
+        updateUserBadge();
+        render();
+        toast('Bienvenue ' + currentUser.username, 'ok');
+      } else {
+        err.textContent = 'Nom d\'utilisateur ou mot de passe incorrect';
+        err.classList.add('show');
+      }
+    } catch(e) {
+      err.textContent = 'Erreur : ' + e.message;
+      err.classList.add('show');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Se connecter';
+    }
+  });
+}
 
 /* ========================================================================
    DÉMARRAGE
    ======================================================================== */
 async function startApp() {
   updateThemeBtn();
-  setSyncStatus('connecting');
+  showLoginScreen();
+
   try {
-    await initSync();
+    await ensureAdminAccounts();
   } catch(e) {
-    console.error(e);
-    setSyncStatus('error');
+    console.error('Seed admins error:', e);
   }
+
+  restoreSession();
+  if (currentUser) {
+    // Vérifier l'accès à la route actuelle
+    if (!canAccess(route)) route = defaultRoute();
+    hideLoginScreen();
+    updateUserBadge();
+    render();
+  }
+
+  initSync().then(async () => {
+    try { await ensureAdminAccounts(); } catch(e) {}
+    if (currentUser && !state.accounts.find(a => a.id === currentUser.id)) {
+      logout();
+      showLoginScreen();
+    } else if (currentUser) {
+      // Vérifier le rôle après sync (au cas où)
+      const acc = state.accounts.find(a => a.id === currentUser.id);
+      if (acc) {
+        currentUser.isAdmin = !!acc.isAdmin;
+        currentUser.username = acc.username;
+        localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+        if (!canAccess(route)) route = defaultRoute();
+      }
+      updateUserBadge();
+      render();
+    }
+  }).catch(e => {
+    console.error('Sync failed:', e);
+    setSyncStatus('error');
+  });
+
   render();
 }
 
