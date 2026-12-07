@@ -90,6 +90,7 @@ nav{display:flex;flex-direction:column;gap:3px;overflow:auto;flex:1}
 .field label{font-size:12px;font-weight:700;color:var(--muted)}
 .field input,.field select,.field textarea{padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text);outline:none;transition:.15s;width:100%}
 .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);background:var(--panel);box-shadow:0 0 0 3px rgba(59,130,246,.14)}
+.field input:disabled{opacity:.7;cursor:not-allowed}
 .field textarea{resize:vertical;min-height:64px}
 .switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13px;padding:9px 0}
 .switch input{display:none}
@@ -242,7 +243,6 @@ tr.shortage td{border-color:rgba(239,68,68,.2)}
 .stock-neg-badge{background:rgba(239,68,68,.15);color:#b91c1c;padding:2px 8px;border-radius:20px;font-weight:800;font-size:11.5px}
 [data-theme="dark"] .stock-neg-badge{color:#f87171}
 
-/* Bouton import label style */
 label.btn{cursor:pointer}
 </style>
 </head>
@@ -310,26 +310,37 @@ function qtyStepperHTML(value, dataAttr, extra = '') {
   </div>`;
 }
 
+/** Calcule le prochain numéro de référence auto-incrémenté */
+function nextRefNumber() {
+  // On parcourt toutes les références existantes pour trouver le plus grand nombre pur
+  let max = 0;
+  state.products.forEach(p => {
+    const n = parseInt(String(p.ref || '').trim(), 10);
+    if (!isNaN(n) && n > max) max = n;
+  });
+  return String(max + 1);
+}
+
 /* ========================================================================
    ÉTAT / PERSISTANCE
    ======================================================================== */
-const STORAGE_KEY = 'elecgest.v9';
+const STORAGE_KEY = 'elecgest.v10';
 
 function seedState() {
   const P = (ref, nom, cat, pa, pv, st, mn, hue) =>
     ({ id: uid(), ref, nom, cat, prixAchat: pa, prixVente: pv, stock: st, stockMin: mn, image: placeholder(nom, hue), desc: '' });
 
   const products = [
-    P('CBL-25', 'Câble électrique 2.5mm² (rouleau 100m)', 'Câbles', 3200, 4500, 24, 10, 200),
-    P('CBL-15', 'Câble électrique 1.5mm² (rouleau 100m)', 'Câbles', 2400, 3400, 8, 10, 190),
-    P('DIS-32', 'Disjoncteur 32A', 'Protection', 850, 1400, 48, 15, 10),
-    P('DIS-16', 'Disjoncteur 16A', 'Protection', 780, 1250, 6, 15, 350),
-    P('PRS-2P', 'Prise 2P+T encastrable', 'Appareillage', 210, 420, 120, 30, 150),
-    P('INT-SC', 'Interrupteur simple', 'Appareillage', 180, 380, 95, 25, 160),
-    P('LMP-LED', 'Ampoule LED 12W E27', 'Éclairage', 150, 320, 200, 50, 45),
-    P('TBL-3P', 'Tableau électrique 3 rangées', 'Tableaux', 4200, 6800, 12, 5, 265),
-    P('RLS-25', 'Relais modulaire 25A', 'Protection', 1100, 1850, 30, 10, 300),
-    P('MUL-6P', 'Multiprise 6 prises', 'Accessoires', 450, 850, 40, 12, 15)
+    P('1', 'Câble électrique 2.5mm² (rouleau 100m)', 'Câbles', 3200, 4500, 24, 10, 200),
+    P('2', 'Câble électrique 1.5mm² (rouleau 100m)', 'Câbles', 2400, 3400, 8, 10, 190),
+    P('3', 'Disjoncteur 32A', 'Protection', 850, 1400, 48, 15, 10),
+    P('4', 'Disjoncteur 16A', 'Protection', 780, 1250, 6, 15, 350),
+    P('5', 'Prise 2P+T encastrable', 'Appareillage', 210, 420, 120, 30, 150),
+    P('6', 'Interrupteur simple', 'Appareillage', 180, 380, 95, 25, 160),
+    P('7', 'Ampoule LED 12W E27', 'Éclairage', 150, 320, 200, 50, 45),
+    P('8', 'Tableau électrique 3 rangées', 'Tableaux', 4200, 6800, 12, 5, 265),
+    P('9', 'Relais modulaire 25A', 'Protection', 1100, 1850, 30, 10, 300),
+    P('10', 'Multiprise 6 prises', 'Accessoires', 450, 850, 40, 12, 15)
   ];
 
   const clients = [
@@ -411,7 +422,7 @@ let state = loadState();
    CALCULS MÉTIER
    ======================================================================== */
 function orderTotals(o) {
-  const brut = o.lignes.reduce((s, l) => s + l.prix * l.qte, 0);
+  const brut = o.lignes.reduce((s, l) => s + (l.prix || 0) * l.qte, 0);
   const remise = Number(o.remise) || 0;
   return { brut, remise, net: Math.max(0, brut - remise) };
 }
@@ -534,15 +545,10 @@ function downloadBlob(blob, filename) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
-/**
- * Convertit n'importe quelle source d'image (URL, data URL png/jpeg, SVG data URL)
- * en base64 PNG pour ExcelJS. Renvoie null en cas d'échec (CORS, format invalide).
- */
 async function imageToBase64Png(src) {
   if (!src) return null;
   if (src.startsWith('data:image/png;base64,')) return src.slice('data:image/png;base64,'.length);
   if (src.startsWith('data:image/jpeg;base64,')) return src.slice('data:image/jpeg;base64,'.length);
-
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -587,7 +593,6 @@ async function exportStockXlsx() {
       { header: 'Seuil alerte', key: 'seuil', width: 11 },
       { header: 'Description', key: 'desc', width: 40 }
     ];
-
     const headerRow = ws.getRow(1);
     headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 12 };
     headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF3B82F6' } };
@@ -597,30 +602,19 @@ async function exportStockXlsx() {
     for (let i = 0; i < state.products.length; i++) {
       const p = state.products[i];
       const r = ws.addRow({
-        photo: '',
-        ref: p.ref || '',
-        nom: p.nom || '',
-        cat: p.cat || '',
-        pa: p.prixAchat || 0,
-        pv: p.prixVente || 0,
-        stock: p.stock ?? 0,
-        seuil: p.stockMin ?? 0,
-        desc: p.desc || ''
+        photo: '', ref: p.ref || '', nom: p.nom || '', cat: p.cat || '',
+        pa: p.prixAchat || 0, pv: p.prixVente || 0,
+        stock: p.stock ?? 0, seuil: p.stockMin ?? 0, desc: p.desc || ''
       });
       r.height = 70;
       ['pa', 'pv'].forEach(k => { r.getCell(k).numFmt = '#,##0.00'; });
       ['stock', 'seuil', 'photo'].forEach(k => { r.getCell(k).alignment = { vertical: 'middle', horizontal: 'center' }; });
       if (p.stock < 0) r.getCell('stock').font = { color: { argb: 'FFDC2626' }, bold: true };
-
       try {
         const pngBase64 = await imageToBase64Png(p.image);
         if (pngBase64) {
           const imgId = wb.addImage({ base64: pngBase64, extension: 'png' });
-          ws.addImage(imgId, {
-            tl: { col: 0, row: i + 1 },
-            ext: { width: 64, height: 64 },
-            editAs: 'oneCell'
-          });
+          ws.addImage(imgId, { tl: { col: 0, row: i + 1 }, ext: { width: 64, height: 64 }, editAs: 'oneCell' });
         }
       } catch (e) { console.warn('Image export skip:', p.nom, e); }
     }
@@ -648,14 +642,12 @@ async function importStockXlsx(file) {
     const ws = wb.getWorksheet(1) || wb.worksheets[0];
     if (!ws) throw new Error('Aucune feuille trouvée dans le fichier');
 
-    // Images par ligne Excel (1-based)
     const imagesByRow = {};
     try {
       const images = ws.getImages() || [];
       images.forEach(img => {
         const tl = img.range && img.range.tl;
         if (!tl) return;
-        // nativeRow peut être 0-based selon les versions d'ExcelJS
         const rowZero = (tl.nativeRow !== undefined) ? tl.nativeRow : (tl.row !== undefined ? tl.row : -1);
         if (rowZero < 0) return;
         const excelRow = rowZero + 1;
@@ -669,7 +661,6 @@ async function importStockXlsx(file) {
       });
     } catch (e) { console.warn('Pas d\'images dans le fichier:', e); }
 
-    // Détection des colonnes par en-tête
     const colMap = {};
     ws.getRow(1).eachCell((cell, colNumber) => {
       const h = String(cell.value || '').toLowerCase().trim();
@@ -708,9 +699,10 @@ async function importStockXlsx(file) {
         const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
         return isNaN(n) ? 0 : n;
       };
+      const refIn = String(getVal('ref') || '').trim();
       products.push({
         id: uid(),
-        ref: String(getVal('ref') || '').trim() || ('REF-' + uid().slice(0, 4).toUpperCase()),
+        ref: refIn || '', // si vide, on l'assignera après
         nom,
         cat: String(getVal('cat') || '').trim() || 'Divers',
         prixAchat: parseNum(getVal('pa')),
@@ -723,8 +715,6 @@ async function importStockXlsx(file) {
     });
 
     if (!products.length) throw new Error('Aucun article valide trouvé dans le fichier');
-
-    const withImages = products.filter(p => imagesByRow[products.indexOf(p) + 2] || p.image.startsWith('data:image/')).length;
     askImportChoice(products);
   } catch (err) {
     console.error(err);
@@ -752,12 +742,30 @@ function askImportChoice(products) {
     <button class="btn primary" id="impReplace">🔄 Remplacer</button>
   `);
 
+  function finalize(refs) {
+    // Attribue des références auto aux articles sans ref
+    let startNum = 1;
+    const used = new Set(refs.map(p => p.ref).filter(Boolean));
+    const maxUsed = Math.max(0, ...refs.map(p => parseInt(p.ref, 10) || 0));
+    startNum = maxUsed + 1;
+    products.forEach(p => {
+      if (!p.ref) {
+        while (used.has(String(startNum))) startNum++;
+        p.ref = String(startNum);
+        used.add(p.ref);
+        startNum++;
+      }
+    });
+  }
+
   $('#impReplace').onclick = () => {
+    finalize([]);
     state.products = products;
     save(); closeModal(); render();
     toast(products.length + ' article(s) importés (remplacement)', 'ok');
   };
   $('#impMerge').onclick = () => {
+    finalize(state.products.map(p => p.ref));
     let added = 0, updated = 0;
     products.forEach(imp => {
       const existing = state.products.find(p => p.ref && imp.ref && p.ref.toLowerCase() === imp.ref.toLowerCase());
@@ -785,7 +793,6 @@ function askImportChoice(products) {
 function printOrder(orderId) {
   const o = state.orders.find(x => x.id === orderId);
   if (!o) return toast('Document introuvable', 'err');
-
   const isAchat = o.type === 'achat';
   const t = orderTotals(o);
   const paidMap = paidByOrderMap();
@@ -799,9 +806,9 @@ function printOrder(orderId) {
     const p = state.products.find(x => x.id === l.productId) || {};
     return `<tr>
       <td>${esc(l.nom)}<br><small class="muted">${esc(p.ref || '')}</small></td>
-      <td class="num">${money(l.prix)}</td>
+      ${isAchat ? '' : `<td class="num">${money(l.prix)}</td>`}
       <td class="num">${l.qte}</td>
-      <td class="num"><b>${money(l.prix * l.qte)}</b></td>
+      ${isAchat ? '' : `<td class="num"><b>${money(l.prix * l.qte)}</b></td>`}
     </tr>`;
   }).join('');
 
@@ -874,16 +881,16 @@ function printOrder(orderId) {
       </div>
     </div>
     <table>
-      <thead><tr><th>Article</th><th class="num">P.U.</th><th class="num">Qté</th><th class="num">Total</th></tr></thead>
+      <thead><tr><th>Article</th>${isAchat ? '' : '<th class="num">P.U.</th>'}<th class="num">Qté</th>${isAchat ? '' : '<th class="num">Total</th>'}</tr></thead>
       <tbody>${lignesHTML}</tbody>
     </table>
-    <div class="totaux">
+    ${!isAchat ? `<div class="totaux">
       <div><span>Sous-total</span><b>${money(t.brut)}</b></div>
       ${t.remise ? `<div><span>Remise</span><b>- ${money(t.remise)}</b></div>` : ''}
-      <div class="big"><span>Total ${isAchat ? 'achat' : 'net'}</span><b>${money(t.net)}</b></div>
-      ${!isAchat ? `<div><span>Montant versé</span><b style="color:#059669">${money(paid)}</b></div>
-        <div><span>Reste à payer</span><b style="color:${reste > 0.009 ? '#dc2626' : '#059669'}">${money(reste)}</b></div>` : ''}
-    </div>
+      <div class="big"><span>Total net</span><b>${money(t.net)}</b></div>
+      <div><span>Montant versé</span><b style="color:#059669">${money(paid)}</b></div>
+      <div><span>Reste à payer</span><b style="color:${reste > 0.009 ? '#dc2626' : '#059669'}">${money(reste)}</b></div>
+    </div>` : ''}
     ${o.note ? `<div class="note"><b>Note :</b> ${esc(o.note)}</div>` : ''}
     ${o.noteLivraison ? `<div class="note"><b>Livraison :</b> ${esc(o.noteLivraison)}</div>` : ''}
     <div class="footer">
@@ -899,7 +906,7 @@ function printOrder(orderId) {
 }
 
 /* ========================================================================
-   LIVRAISON — bloquée si un article a un stock négatif
+   LIVRAISON
    ======================================================================== */
 function deliveryModal(o) {
   const isAchat = o.type === 'achat';
@@ -911,7 +918,6 @@ function deliveryModal(o) {
     <div class="field col-span">
       <div style="background:rgba(239,68,68,.1);border:1px solid var(--danger);border-radius:11px;padding:12px">
         <b style="color:var(--danger);display:block;margin-bottom:8px">⛔ Livraison impossible — stock négatif</b>
-        <div style="font-size:12.5px;margin-bottom:6px">Les articles suivants sont en stock négatif :</div>
         ${check.blockers.map(r => `<div style="font-size:12.5px;margin-top:4px">• <b>${esc(r.nom)}</b> — stock actuel : <span style="color:var(--danger);font-weight:800">${r.stockActuel}</span> (manque ${r.manque})</div>`).join('')}
         <div class="hint danger" style="margin-top:8px">Réapprovisionnez ces articles via un bon d'achat avant de marquer la commande comme livrée.</div>
       </div>
@@ -1185,7 +1191,7 @@ function viewDashboard() {
       ${alertes.length ? `<div class="alert-list">${alertes.slice(0, 6).map(p => `
         <div class="alert-item">
           <img src="${p.image}" alt="">
-          <div style="flex:1"><b>${esc(p.nom)}</b><br><small>${esc(p.ref)}</small></div>
+          <div style="flex:1"><b>${esc(p.nom)}</b><br><small>Réf. ${esc(p.ref)}</small></div>
           <span class="badge ${p.stock < 0 ? 'danger' : p.stock === 0 ? 'danger' : 'warn'}">${p.stock < 0 ? '⛔ ' + p.stock : p.stock + ' en stock'}</span>
         </div>`).join('')}</div>`
       : `<p class="muted" style="margin:0">✅ Aucune alerte, tous les stocks sont suffisants.</p>`}
@@ -1255,7 +1261,7 @@ function viewNewOrder() {
         <h2><span class="dot"></span>Sélection des produits</h2>
         <div class="field ac-wrap">
           <label>Rechercher un article (nom ou référence)</label>
-          <input id="prodSearch" placeholder="Ex : disjoncteur, CBL-25, LED..." autocomplete="off">
+          <input id="prodSearch" placeholder="Ex : disjoncteur, 1, LED..." autocomplete="off">
           <div class="ac-list" id="prodList"></div>
         </div>
 
@@ -1328,7 +1334,7 @@ function linesHTML(d) {
     const manque = stockOk ? 0 : l.qte - p.stock;
     return `<tr class="${stockOk ? '' : 'shortage'}">
       <td><div class="prod-cell"><img src="${p.image || ''}" alt="">
-        <div><b>${esc(l.nom)}</b><small>${esc(p.ref || '')} · stock ${p.stock}</small>
+        <div><b>${esc(l.nom)}</b><small>Réf. ${esc(p.ref || '')} · stock ${p.stock}</small>
         ${stockOk ? '' : `<span class="stock-warn">⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - l.qte}</span>`}
         </div></div></td>
       <td class="num">${money(l.prix)}</td>
@@ -1372,7 +1378,7 @@ function bindNewOrder() {
       .slice(0, 8)
       .map(p => ({
         p,
-        html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>${esc(p.ref)} · Stock : ${p.stock}</small></div>
+        html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>Réf. ${esc(p.ref)} · Stock : ${p.stock}</small></div>
                <span class="price">${money(p.prixVente)}</span>`
       })),
     it => {
@@ -1445,14 +1451,9 @@ function bindNewOrder() {
   $('#f-note').oninput = e => { d.note = e.target.value; };
 
   const linesBody = $('#linesBody');
-
   linesBody.addEventListener('click', e => {
     const del = e.target.closest('[data-del]');
-    if (del) {
-      d.lignes.splice(+del.dataset.del, 1);
-      refreshDraft();
-      return;
-    }
+    if (del) { d.lignes.splice(+del.dataset.del, 1); refreshDraft(); return; }
     const plus = e.target.closest('.qty-plus');
     const minus = e.target.closest('.qty-minus');
     if (plus || minus) {
@@ -1467,7 +1468,6 @@ function bindNewOrder() {
       refreshDraft();
     }
   });
-
   linesBody.addEventListener('input', e => {
     if (!e.target.classList.contains('qty')) return;
     const i = +e.target.dataset.idx;
@@ -1485,22 +1485,20 @@ function bindNewOrder() {
       const warn = row.querySelector('.stock-warn');
       const stockOk = p.stock >= v;
       const manque = stockOk ? 0 : v - p.stock;
-      if (small) small.textContent = `${p.ref || ''} · stock ${p.stock}`;
+      if (small) small.textContent = `Réf. ${p.ref || ''} · stock ${p.stock}`;
       if (stockOk) {
         row.classList.remove('shortage');
         if (warn) warn.remove();
       } else {
         row.classList.add('shortage');
-        if (warn) {
-          warn.textContent = `⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - v}`;
-        } else {
+        if (warn) warn.textContent = `⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - v}`;
+        else {
           const div = row.querySelector('.prod-cell div');
           if (div) div.insertAdjacentHTML('beforeend', `<span class="stock-warn">⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - v}</span>`);
         }
       }
     }
   });
-
   linesBody.addEventListener('blur', e => {
     if (!e.target.classList.contains('qty')) return;
     const i = +e.target.dataset.idx;
@@ -1510,12 +1508,8 @@ function bindNewOrder() {
     e.target.value = v;
     refreshDraft();
   }, true);
-
   linesBody.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.classList.contains('qty')) {
-      e.preventDefault();
-      e.target.blur();
-    }
+    if (e.key === 'Enter' && e.target.classList.contains('qty')) { e.preventDefault(); e.target.blur(); }
   });
 
   $('#btnReset').onclick = () => { draft = newDraft(); render(); toast('Formulaire réinitialisé'); };
@@ -1532,10 +1526,7 @@ function refreshDraft() {
     if (ruptures.length) {
       hint.className = 'hint warn';
       hint.textContent = '⚠ Stock insuffisant : la commande ne pourra pas être livrée tant que le stock sera négatif.';
-    } else {
-      hint.className = 'hint';
-      hint.textContent = '';
-    }
+    } else { hint.className = 'hint'; hint.textContent = ''; }
   }
   refreshTotals();
 }
@@ -1571,11 +1562,10 @@ function saveOrder() {
   });
 
   const checkAfter = canBeDelivered(order);
-  const livreSouhaite = !!d.livre;
-  if (livreSouhaite && checkAfter.ok) {
+  if (!!d.livre && checkAfter.ok) {
     order.livre = true;
     order.dateLivraison = d.date;
-  } else if (livreSouhaite && !checkAfter.ok) {
+  } else if (!!d.livre && !checkAfter.ok) {
     toast('⚠ Stock négatif : la commande est enregistrée SANS livraison', 'warn');
   }
 
@@ -1589,11 +1579,8 @@ function saveOrder() {
   }
 
   save();
-  if (ruptures.length) {
-    toast('Commande ' + order.num + ' enregistrée — ⚠ stock négatif, livraison bloquée', 'warn');
-  } else {
-    toast('Commande ' + order.num + ' enregistrée ✅');
-  }
+  if (ruptures.length) toast('Commande ' + order.num + ' enregistrée — ⚠ stock négatif, livraison bloquée', 'warn');
+  else toast('Commande ' + order.num + ' enregistrée ✅');
   draft = null;
   setRoute('orders');
 }
@@ -1690,10 +1677,7 @@ function viewOrders() {
 
 function bindOrders() {
   const v = $('#view');
-  if (v.dataset.boundOrders === '1') {
-    bindQuickPrintDashboard();
-    return;
-  }
+  if (v.dataset.boundOrders === '1') { bindQuickPrintDashboard(); return; }
   v.dataset.boundOrders = '1';
   v.addEventListener('click', e => {
     if (route !== 'orders') return;
@@ -1702,7 +1686,6 @@ function bindOrders() {
     const id = b.dataset.id;
     const o = state.orders.find(x => x.id === id);
     if (!o) return;
-
     if (b.dataset.act === 'view') orderDetailModal(o);
     if (b.dataset.act === 'print') printOrder(o.id);
     if (b.dataset.act === 'pay') payOrderModal(o);
@@ -1764,7 +1747,7 @@ function orderDetailModal(o) {
       <thead><tr><th>Article</th><th class="num">P.U.</th><th class="num">Qté</th><th class="num">Total</th></tr></thead>
       <tbody>${o.lignes.map(l => {
         const p = state.products.find(x => x.id === l.productId) || {};
-        return `<tr><td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>${esc(p.ref || '')}</small></div></div></td>
+        return `<tr><td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>Réf. ${esc(p.ref || '')}</small></div></div></td>
         <td class="num">${money(l.prix)}</td><td class="num">${l.qte}</td><td class="num"><b>${money(l.prix * l.qte)}</b></td></tr>`;
       }).join('')}</tbody>
     </table></div>
@@ -1829,7 +1812,7 @@ function payOrderModal(o) {
 }
 
 /* ========================================================================
-   4. BONS D'ACHAT
+   4. BONS D'ACHAT — Simplifié : article + quantité uniquement
    ======================================================================== */
 let purchaseDraft = null;
 function newPurchaseDraft() {
@@ -1848,10 +1831,9 @@ function viewPurchases() {
 
   rows = applySort(rows, 'purchases', {
     num: o => o.num, date: o => o.date, fournisseur: o => o.fournisseur,
-    total: o => orderTotals(o).net, livre: o => o.livre ? 1 : 0
+    livre: o => o.livre ? 1 : 0
   });
 
-  const totalAchats = state.orders.filter(o => o.type === 'achat').reduce((s, o) => s + orderTotals(o).net, 0);
   const nbPending = state.orders.filter(o => o.type === 'achat' && !o.livre).length;
 
   return `
@@ -1864,19 +1846,17 @@ function viewPurchases() {
           <option value="delivered" ${ui.purchases.dlv === 'delivered' ? 'selected' : ''}>✅ Reçus</option>
           <option value="pending" ${ui.purchases.dlv === 'pending' ? 'selected' : ''}>⏳ En attente (${nbPending})</option>
         </select>
-        <span class="badge info">Total achats : ${money(totalAchats)}</span>
       </div>
       <div class="tbl-wrap"><table>
         <thead><tr>${tableHeader([
           { key: 'num', label: 'N°' }, { key: 'date', label: 'Date' },
-          { key: 'fournisseur', label: 'Fournisseur' }, { key: 'total', label: 'Montant', cls: 'num' },
+          { key: 'fournisseur', label: 'Fournisseur' },
           { key: 'livre', label: 'Livraison' }
         ], 'purchases')}<th>Articles</th><th style="width:140px">Actions</th></tr></thead>
         <tbody>${rows.length ? rows.map(o => `<tr>
           <td><b>${esc(o.num)}</b></td>
           <td>${fmtDate(o.date)}</td>
           <td>${esc(o.fournisseur || '—')}</td>
-          <td class="num"><b>${money(orderTotals(o).net)}</b></td>
           <td>${o.livre
             ? `<span class="dlv-chip ok">✅ Reçu${o.dateLivraison ? ' <small>· ' + fmtDate(o.dateLivraison) + '</small>' : ''}</span>`
             : '<span class="dlv-chip pending">⏳ En attente</span>'}</td>
@@ -1886,7 +1866,7 @@ function viewPurchases() {
             <button class="icon-btn" title="État livraison" data-pdlv="${o.id}">🚚</button>
             <button class="icon-btn danger" title="Supprimer" data-delpur="${o.id}">🗑</button>
           </td>
-        </tr>`).join('') : `<tr><td colspan="7" class="empty">Aucun bon d'achat</td></tr>`}</tbody>
+        </tr>`).join('') : `<tr><td colspan="6" class="empty">Aucun bon d'achat</td></tr>`}</tbody>
       </table></div>
     </section>
 
@@ -1914,26 +1894,25 @@ function viewPurchases() {
       </div>
 
       <div class="tbl-wrap" style="margin-top:12px"><table>
-        <thead><tr><th>Article</th><th class="num" style="width:120px">Qté</th><th class="num">Total</th><th style="width:40px"></th></tr></thead>
+        <thead><tr><th>Article</th><th class="num" style="width:120px">Qté</th><th style="width:40px"></th></tr></thead>
         <tbody id="purLines">${purchaseLinesHTML(d)}</tbody>
       </table></div>
 
-      <div class="totbox">
-        <div class="totrow big"><span>Total du bon</span><b>${money(d.lignes.reduce((s, l) => s + l.prix * l.qte, 0))}</b></div>
+      <div style="display:flex;gap:9px;margin-top:12px;align-items:center;justify-content:space-between">
+        <span class="badge info">${d.lignes.length} article(s)</span>
+        <button class="btn primary" id="pur-save">💾 Enregistrer le bon d'achat</button>
       </div>
-      <button class="btn primary w100" id="pur-save" style="margin-top:12px">💾 Enregistrer le bon d'achat</button>
     </section>
   </div>`;
 }
 
 function purchaseLinesHTML(d) {
-  if (!d.lignes.length) return `<tr><td colspan="4" class="empty">Aucun article</td></tr>`;
+  if (!d.lignes.length) return `<tr><td colspan="3" class="empty">Aucun article</td></tr>`;
   return d.lignes.map((l, i) => {
     const p = state.products.find(x => x.id === l.productId) || {};
     return `<tr>
-      <td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>${esc(p.ref || '')}</small></div></div></td>
+      <td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>Réf. ${esc(p.ref || '')}</small></div></div></td>
       <td class="num">${qtyStepperHTML(l.qte, `data-pidx="${i}"`)}</td>
-      <td class="num"><b>${money(l.prix * l.qte)}</b></td>
       <td><button class="icon-btn danger" data-pdel="${i}">✕</button></td>
     </tr>`;
   }).join('');
@@ -1962,9 +1941,8 @@ function bindPurchases() {
     it => {
       if (it.create) {
         const nom = it.create;
-        const nouveau = { id: uid(), nom, tel: '', email: '', adresse: '' };
         state.suppliers = state.suppliers || [];
-        state.suppliers.push(nouveau);
+        state.suppliers.push({ id: uid(), nom, tel: '', email: '', adresse: '' });
         save();
         fInput.value = nom;
         d.fournisseur = nom;
@@ -1980,10 +1958,10 @@ function bindPurchases() {
   const pInput = $('#pur-prod'), pList = $('#pur-list');
   setupAutocomplete(pInput, pList,
     q => state.products.filter(p => (p.nom + ' ' + p.ref).toLowerCase().includes(q)).slice(0, 8)
-      .map(p => ({ p, html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>${esc(p.ref)} · stock ${p.stock}</small></div><span class="price">${money(p.prixAchat)}</span>` })),
+      .map(p => ({ p, html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>Réf. ${esc(p.ref)} · stock ${p.stock}</small></div>` })),
     it => {
       const ex = d.lignes.find(l => l.productId === it.p.id);
-      if (ex) ex.qte++; else d.lignes.push({ productId: it.p.id, nom: it.p.nom, prix: it.p.prixAchat, qte: 1 });
+      if (ex) ex.qte++; else d.lignes.push({ productId: it.p.id, nom: it.p.nom, qte: 1 });
       pInput.value = '';
       $('#purLines').innerHTML = purchaseLinesHTML(d);
       render();
@@ -1997,11 +1975,7 @@ function bindPurchases() {
 
   purLines.addEventListener('click', e => {
     const del = e.target.closest('[data-pdel]');
-    if (del) {
-      d.lignes.splice(+del.dataset.pdel, 1);
-      render();
-      return;
-    }
+    if (del) { d.lignes.splice(+del.dataset.pdel, 1); render(); return; }
     const plus = e.target.closest('.qty-plus');
     const minus = e.target.closest('.qty-minus');
     if (plus || minus) {
@@ -2025,11 +1999,6 @@ function bindPurchases() {
     if (isNaN(v) || v < 1) v = 1;
     if (e.target.value === '' || e.target.value === '0') return;
     d.lignes[i].qte = v;
-    const row = e.target.closest('tr');
-    if (row) {
-      const totalCell = row.querySelectorAll('td')[2];
-      if (totalCell) totalCell.innerHTML = `<b>${money(d.lignes[i].prix * v)}</b>`;
-    }
   });
 
   purLines.addEventListener('blur', e => {
@@ -2044,10 +2013,7 @@ function bindPurchases() {
   }, true);
 
   purLines.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.classList.contains('qty')) {
-      e.preventDefault();
-      e.target.blur();
-    }
+    if (e.key === 'Enter' && e.target.classList.contains('qty')) { e.preventDefault(); e.target.blur(); }
   });
 
   $('#pur-save').onclick = () => {
@@ -2061,11 +2027,12 @@ function bindPurchases() {
       state.suppliers.push({ id: uid(), nom: nomFour, tel: '', email: '', adresse: '' });
     }
 
+    // Lignes d'achat : uniquement article + quantité (pas de prix)
     const o = {
       id: uid(), type: 'achat', num: nextNum('achat'), date: d.date,
       fournisseur: nomFour, note: d.note,
       livre: !!d.livre, dateLivraison: d.livre ? d.date : '', noteLivraison: '',
-      lignes: d.lignes.map(l => ({ ...l }))
+      lignes: d.lignes.map(l => ({ productId: l.productId, nom: l.nom, qte: l.qte }))
     };
     state.orders.push(o);
     if (o.livre) {
@@ -2100,7 +2067,7 @@ function bindPurchases() {
 }
 
 /* ========================================================================
-   5. STOCK — avec import/export Excel (.xlsx) et photos
+   5. STOCK
    ======================================================================== */
 function viewStock() {
   const cats = allCategories();
@@ -2110,7 +2077,7 @@ function viewStock() {
   if (ui.stock.cat !== 'all') rows = rows.filter(p => p.cat === ui.stock.cat);
 
   rows = applySort(rows, 'stock', {
-    nom: p => p.nom, ref: p => p.ref, cat: p => p.cat,
+    nom: p => p.nom, ref: p => (parseInt(p.ref, 10) || 0), cat: p => p.cat,
     prixAchat: p => p.prixAchat, prixVente: p => p.prixVente,
     stock: p => p.stock, valeur: p => p.stock * p.prixAchat
   });
@@ -2151,7 +2118,7 @@ function viewStock() {
           <td><div class="prod-cell" data-proddetail="${p.id}" title="Voir le détail">
             <img src="${p.image}"><div><b>${esc(p.nom)}</b><small>${esc(p.desc || 'Cliquer pour le détail')}</small></div>
           </div></td>
-          <td>${esc(p.ref)}</td>
+          <td><span class="badge info">#${esc(p.ref)}</span></td>
           <td><span class="badge muted">${esc(p.cat)}</span></td>
           <td class="num">${money(p.prixAchat)}</td>
           <td class="num"><b>${money(p.prixVente)}</b></td>
@@ -2218,16 +2185,16 @@ function productDetailModal(id) {
   const margePct = p.prixAchat > 0 ? (margeUnit / p.prixAchat) * 100 : 0;
   let qteVendue = 0, caArticle = 0;
   state.orders.filter(o => o.type === 'vente').forEach(o => o.lignes.forEach(l => {
-    if (l.productId === p.id) { qteVendue += l.qte; caArticle += l.prix * l.qte; }
+    if (l.productId === p.id) { qteVendue += l.qte; caArticle += (l.prix || 0) * l.qte; }
   }));
 
-  openModal(`Fiche article`, `
+  openModal(`Fiche article — Réf. #${esc(p.ref)}`, `
     <div class="prod-detail">
       <img src="${p.image}" alt="${esc(p.nom)}" class="thumb-hero">
       <div class="prod-detail-info">
         <h2 style="font-size:17px;margin:0">${esc(p.nom)}</h2>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-          <span class="badge info">${esc(p.ref)}</span>
+          <span class="badge info">Réf. #${esc(p.ref)}</span>
           <span class="badge muted">${esc(p.cat)}</span>
           ${p.stock < 0 ? '<span class="badge danger">⛔ Stock négatif</span>'
             : p.stock === 0 ? '<span class="badge danger">Rupture</span>'
@@ -2261,9 +2228,10 @@ function productDetailModal(id) {
 }
 
 function productModal(id) {
+  const isNew = !id;
   const p = id
     ? state.products.find(x => x.id === id)
-    : { id: null, ref: '', nom: '', cat: '', prixAchat: 0, prixVente: 0, stock: 0, stockMin: 0, image: placeholder('?', 210), desc: '' };
+    : { id: null, ref: nextRefNumber(), nom: '', cat: '', prixAchat: 0, prixVente: 0, stock: 0, stockMin: 0, image: placeholder('?', 210), desc: '' };
   let img = p.image;
 
   openModal(id ? 'Modifier l\'article' : 'Nouvel article', `
@@ -2274,7 +2242,11 @@ function productModal(id) {
         <div class="ac-list" id="p-nom-ac"></div>
         <div class="hint">💡 Tapez pour rechercher. Choisir un article existant pré-remplit les autres champs.</div>
       </div>
-      <div class="field"><label>Référence</label><input id="p-ref" value="${esc(p.ref)}"></div>
+      <div class="field">
+        <label>Référence (auto)</label>
+        <input id="p-ref" value="${esc(p.ref)}" ${isNew ? 'readonly' : ''} style="${isNew ? 'background:var(--panel2);font-weight:800;color:var(--accent)' : ''}">
+        <div class="hint">${isNew ? '🔢 Numéro attribué automatiquement — incrémenté à chaque nouvel article.' : 'La référence est générée automatiquement.'}</div>
+      </div>
       <div class="field ac-wrap">
         <label>Catégorie</label>
         <input id="p-cat" value="${esc(p.cat)}" autocomplete="off" placeholder="Choisir ou créer une catégorie...">
@@ -2306,13 +2278,12 @@ function productModal(id) {
       .map(x => ({
         x,
         html: `<img src="${x.image}">
-               <div><b>${esc(x.nom)}</b><small>${esc(x.ref)} · ${esc(x.cat)} · stock ${x.stock}</small></div>
+               <div><b>${esc(x.nom)}</b><small>Réf. #${esc(x.ref)} · ${esc(x.cat)} · stock ${x.stock}</small></div>
                <span class="price">${money(x.prixVente)}</span>`
       })),
     it => {
       const x = it.x;
       nomInput.value = x.nom;
-      $('#p-ref').value = x.ref || '';
       $('#p-cat').value = x.cat || '';
       $('#p-pa').value = x.prixAchat ?? 0;
       $('#p-pv').value = x.prixVente ?? 0;
@@ -2321,7 +2292,7 @@ function productModal(id) {
       $('#p-desc').value = x.desc || '';
       img = x.image;
       $('#p-prev').src = img;
-      toast('Champs pré-remplis depuis « ' + x.nom + ' »');
+      toast('Champs pré-remplis depuis « ' + x.nom + ' » (référence auto conservée)');
     });
 
   const catInput = $('#p-cat'), catList = $('#p-cat-ac');
@@ -2357,8 +2328,11 @@ function productModal(id) {
   $('#p-save').onclick = () => {
     const nom = $('#p-nom').value.trim();
     if (!nom) return toast('Le nom est obligatoire', 'err');
+    // Référence auto : en création, on recalcule à la sauvegarde pour éviter les collisions
+    let refToUse = $('#p-ref').value.trim();
+    if (isNew) refToUse = nextRefNumber();
     const data = {
-      ref: $('#p-ref').value.trim() || 'REF-' + uid().slice(0, 4).toUpperCase(),
+      ref: refToUse,
       nom,
       cat: $('#p-cat').value.trim() || 'Divers',
       prixAchat: +$('#p-pa').value || 0,
@@ -2371,7 +2345,7 @@ function productModal(id) {
     if (id) Object.assign(p, data);
     else state.products.push({ id: uid(), ...data });
     save(); closeModal(); render();
-    toast(id ? 'Article modifié' : 'Article créé');
+    toast(id ? 'Article modifié' : 'Article créé (Réf. #' + refToUse + ')');
   };
 }
 
@@ -2676,12 +2650,11 @@ function viewReports() {
 
   const ca = ventes.reduce((s, o) => s + orderTotals(o).net, 0);
   const encaisse = paies.reduce((s, p) => s + p.montant, 0);
-  const coutAchats = achats.reduce((s, o) => s + orderTotals(o).net, 0);
 
   let marge = 0;
   ventes.forEach(o => o.lignes.forEach(l => {
     const p = state.products.find(x => x.id === l.productId);
-    if (p) marge += (l.prix - p.prixAchat) * l.qte;
+    if (p) marge += ((l.prix || 0) - p.prixAchat) * l.qte;
   }));
   marge -= ventes.reduce((s, o) => s + (o.remise || 0), 0);
 
@@ -2689,7 +2662,7 @@ function viewReports() {
   ventes.forEach(o => o.lignes.forEach(l => {
     const k = l.productId || l.nom;
     if (!prodMap[k]) prodMap[k] = { nom: l.nom, qte: 0, ca: 0, image: state.products.find(x => x.id === l.productId)?.image };
-    prodMap[k].qte += l.qte; prodMap[k].ca += l.prix * l.qte;
+    prodMap[k].qte += l.qte; prodMap[k].ca += (l.prix || 0) * l.qte;
   }));
   const topProd = Object.values(prodMap).sort((a, b) => b.ca - a.ca).slice(0, 6);
 
@@ -2721,7 +2694,7 @@ function viewReports() {
       <div class="kpi"><div class="lbl">Chiffre d'affaires</div><div class="val">${money(ca)}</div><div class="sub">${ventes.length} commandes</div></div>
       <div class="kpi ok"><div class="lbl">Encaissé</div><div class="val">${money(encaisse)}</div><div class="sub">${paies.length} versements</div></div>
       <div class="kpi warn"><div class="lbl">Marge estimée</div><div class="val">${money(marge)}</div><div class="sub">${ca ? ((marge / ca) * 100).toFixed(1) : 0}% du CA</div></div>
-      <div class="kpi"><div class="lbl">Achats fournisseur</div><div class="val">${money(coutAchats)}</div><div class="sub">${achats.length} bons</div></div>
+      <div class="kpi"><div class="lbl">Bons d'achat</div><div class="val">${achats.length}</div><div class="sub">(quantités uniquement)</div></div>
     </div>
   </section>
 
@@ -2864,6 +2837,7 @@ function viewSettings() {
           <li><span>Commandes</span><b>${state.orders.filter(o => o.type === 'vente').length}</b></li>
           <li><span>Bons d'achat</span><b>${state.orders.filter(o => o.type === 'achat').length}</b></li>
           <li><span>Versements</span><b>${state.payments.length}</b></li>
+          <li><span>Prochaine référence</span><b>#${nextRefNumber()}</b></li>
         </ul>
       </section>
     </div>
@@ -2894,9 +2868,7 @@ function bindSettings() {
     const n = $('#newSupplier').value.trim();
     if (!n) return toast('Nom vide', 'err');
     state.suppliers = state.suppliers || [];
-    if (state.suppliers.some(s => s.nom.toLowerCase() === n.toLowerCase())) {
-      return toast('Ce fournisseur existe déjà', 'warn');
-    }
+    if (state.suppliers.some(s => s.nom.toLowerCase() === n.toLowerCase())) return toast('Ce fournisseur existe déjà', 'warn');
     state.suppliers.push({ id: uid(), nom: n, tel: '', email: '', adresse: '' });
     save(); render(); toast('Fournisseur ajouté');
   };
