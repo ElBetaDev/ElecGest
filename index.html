@@ -98,7 +98,6 @@ nav{display:flex;flex-direction:column;gap:3px;overflow:auto;flex:1}
 .switch span::after{content:"";position:absolute;width:18px;height:18px;background:#fff;border-radius:50%;top:3px;left:3px;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .switch input:checked + span{background:var(--ok)}
 .switch input:checked + span::after{left:21px}
-.switch input:disabled + span{opacity:.4;cursor:not-allowed}
 .hint{font-size:12px;color:var(--muted);margin-top:4px}
 .hint.warn{color:var(--warn);font-weight:600}
 .hint.danger{color:var(--danger);font-weight:600}
@@ -216,7 +215,6 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .alert-item img{width:32px;height:32px;border-radius:8px;object-fit:cover}
 .alert-item b{font-size:12.5px}
 .alert-item small{color:var(--muted);font-size:11px}
-.tag{font-size:11px;font-weight:800;padding:2px 8px;border-radius:20px;background:var(--panel2)}
 .list-clean{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .list-clean li{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;background:var(--panel2);font-size:13px;font-weight:600}
 
@@ -240,10 +238,19 @@ tr.shortage td{border-color:rgba(239,68,68,.2)}
 .stock-warn{color:var(--danger);font-weight:800;font-size:11px;display:block;margin-top:2px}
 
 .stock-neg{color:var(--danger);font-weight:800}
-.stock-neg-badge{background:rgba(239,68,68,.15);color:#b91c1c;padding:2px 8px;border-radius:20px;font-weight:800;font-size:11.5px}
-[data-theme="dark"] .stock-neg-badge{color:#f87171}
 
 label.btn{cursor:pointer}
+
+#syncBadge{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;border:1px solid var(--border);background:var(--panel)}
+#syncBadge:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,23,42,.1)}
+#syncBadge .sdot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+#syncBadge.local{color:var(--muted)}
+#syncBadge.connecting{color:var(--warn)}
+#syncBadge.syncing{color:var(--warn)}
+#syncBadge.synced{color:var(--ok)}
+#syncBadge.error{color:var(--danger)}
+#syncBadge.connecting .sdot,#syncBadge.syncing .sdot{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
 </style>
 </head>
 <body>
@@ -266,7 +273,10 @@ label.btn{cursor:pointer}
         <h1 id="pageTitle">Tableau de bord</h1>
         <p class="muted" id="pageSub"></p>
       </div>
-      <div style="display:flex;gap:9px">
+      <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
+        <span id="syncBadge" class="local" title="Cliquez pour configurer la synchronisation">
+          <span class="sdot"></span><span id="syncText">Local</span>
+        </span>
         <button class="btn" data-route="orders">🧾 Commandes</button>
         <button class="btn primary" data-route="new-order">＋ Nouvelle commande</button>
       </div>
@@ -310,9 +320,7 @@ function qtyStepperHTML(value, dataAttr, extra = '') {
   </div>`;
 }
 
-/** Calcule le prochain numéro de référence auto-incrémenté */
 function nextRefNumber() {
-  // On parcourt toutes les références existantes pour trouver le plus grand nombre pur
   let max = 0;
   state.products.forEach(p => {
     const n = parseInt(String(p.ref || '').trim(), 10);
@@ -324,7 +332,30 @@ function nextRefNumber() {
 /* ========================================================================
    ÉTAT / PERSISTANCE
    ======================================================================== */
-const STORAGE_KEY = 'elecgest.v10';
+const STORAGE_KEY = 'elecgest.v12';
+const FIREBASE_CONFIG_KEY = 'elecgest.firebase.config';
+
+/* ---- Configuration Firebase par défaut (fournie par l'utilisateur) ---- */
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDYYDZ3eSX2Eo3at20kpsFM2bHo0h15S9k",
+  authDomain: "elecgest-86ee0.firebaseapp.com",
+  projectId: "elecgest-86ee0",
+  storageBucket: "elecgest-86ee0.firebasestorage.app",
+  messagingSenderId: "290021677196",
+  appId: "1:290021677196:web:1a4708f78dcd004f37c3a9",
+  measurementId: "G-3KZC7CYCXB"
+};
+
+/* URLs candidates pour Realtime Database (essayées dans l'ordre) */
+function candidateDatabaseUrls(projectId) {
+  return [
+    `https://${projectId}-default-rtdb.firebaseio.com`,
+    `https://${projectId}.firebaseio.com`,
+    `https://${projectId}-default-rtdb.europe-west1.firebasedatabase.app`,
+    `https://${projectId}-default-rtdb.us-central1.firebasedatabase.app`,
+    `https://${projectId}-default-rtdb.asia-southeast1.firebasedatabase.app`
+  ];
+}
 
 function seedState() {
   const P = (ref, nom, cat, pa, pv, st, mn, hue) =>
@@ -401,7 +432,7 @@ function seedState() {
   };
 }
 
-function loadState() {
+function loadLocalState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -414,9 +445,337 @@ function loadState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
   return s;
 }
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
-let state = loadState();
+let state = loadLocalState();
+function saveLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+/* ========================================================================
+   SYNCHRONISATION TEMPS RÉEL — Firebase Realtime Database
+   ======================================================================== */
+let firebaseDb = null;
+let lastSynced = null;
+let syncStatus = 'local';
+let pushTimeout = null;
+let renderTimeout = null;
+let pendingRefresh = false;
+let listeners = [];
+
+/** Renvoie la config Firebase : celle sauvegardée, sinon la config par défaut */
+function getConfig() {
+  try {
+    const raw = localStorage.getItem(FIREBASE_CONFIG_KEY);
+    if (raw) {
+      const cfg = JSON.parse(raw);
+      if (!cfg.databaseURL && cfg.projectId) {
+        cfg.databaseURL = `https://${cfg.projectId}-default-rtdb.firebaseio.com`;
+      }
+      return cfg;
+    }
+  } catch(e) {}
+  const cfg = { ...DEFAULT_FIREBASE_CONFIG };
+  cfg.databaseURL = `https://${cfg.projectId}-default-rtdb.firebaseio.com`;
+  return cfg;
+}
+
+function setSyncStatus(status, label) {
+  syncStatus = status;
+  const b = $('#syncBadge');
+  const t = $('#syncText');
+  if (!b || !t) return;
+  b.className = status;
+  const labels = {
+    local: 'Local',
+    connecting: 'Connexion...',
+    syncing: 'Synchro...',
+    synced: 'Synchronisé',
+    error: 'Erreur'
+  };
+  t.textContent = label || labels[status] || status;
+  const titles = {
+    local: 'Mode local — cliquez pour configurer',
+    connecting: 'Connexion au serveur...',
+    syncing: 'Envoi des données...',
+    synced: 'Toutes les données sont synchronisées',
+    error: 'Erreur de synchronisation — cliquez pour vérifier'
+  };
+  b.title = titles[status] || '';
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Échec du chargement : ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+async function loadFirebaseSDK() {
+  if (window.firebase && window.firebase.database) return;
+  await Promise.all([
+    loadScript('https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js'),
+    loadScript('https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js')
+  ]);
+}
+
+/** Teste une databaseURL en essayant une lecture légère */
+async function testDatabaseUrl(url) {
+  return new Promise((resolve) => {
+    try {
+      const tempAppName = 'test-' + Date.now();
+      const tempApp = firebase.initializeApp({ databaseURL: url }, tempAppName);
+      const db = firebase.database(tempApp);
+      const timeout = setTimeout(() => {
+        try { tempApp.delete(); } catch(e){}
+        resolve(false);
+      }, 4000);
+
+      db.ref('.info/connected').once('value').then(() => {
+        clearTimeout(timeout);
+        try { tempApp.delete(); } catch(e){}
+        resolve(true);
+      }).catch(() => {
+        clearTimeout(timeout);
+        try { tempApp.delete(); } catch(e){}
+        resolve(false);
+      });
+    } catch(e) {
+      resolve(false);
+    }
+  });
+}
+
+async function findWorkingDatabaseUrl(config) {
+  // D'abord essayer l'URL fournie
+  if (config.databaseURL) {
+    const ok = await testDatabaseUrl(config.databaseURL);
+    if (ok) return config.databaseURL;
+  }
+  // Sinon essayer les URLs candidates
+  const candidates = candidateDatabaseUrls(config.projectId);
+  for (const url of candidates) {
+    if (url === config.databaseURL) continue;
+    const ok = await testDatabaseUrl(url);
+    if (ok) return url;
+  }
+  return null;
+}
+
+async function initSync() {
+  const config = getConfig();
+  if (!config.projectId) {
+    setSyncStatus('local');
+    return false;
+  }
+  setSyncStatus('connecting');
+  try {
+    await loadFirebaseSDK();
+
+    // Chercher une databaseURL valide
+    const workingUrl = await findWorkingDatabaseUrl(config);
+    if (!workingUrl) {
+      throw new Error(
+        'Impossible de se connecter à la base de données.\n\n' +
+        'Vérifiez que Realtime Database est activée sur :\n' +
+        'console.firebase.google.com/project/' + config.projectId + '/database\n\n' +
+        'Si elle existe, copiez son URL (ex. https://' + config.projectId + '-default-rtdb.firebaseio.com) et collez-la dans Paramètres → Synchronisation.'
+      );
+    }
+
+    // Sauvegarder l'URL qui fonctionne
+    config.databaseURL = workingUrl;
+    localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(config));
+
+    // Initialiser l'app principale
+    if (!firebase.apps.length || !firebase.apps.find(a => a.name === '[DEFAULT]')) {
+      firebase.initializeApp(config);
+    } else {
+      // Rien à faire, app déjà initialisée
+    }
+    firebaseDb = firebase.database();
+
+    await pullFromFirebase();
+    setupRealtimeListeners();
+    setSyncStatus('synced');
+    return true;
+  } catch (e) {
+    console.error('Sync init error:', e);
+    setSyncStatus('error', 'Erreur');
+    toast(e.message, 'err');
+    return false;
+  }
+}
+
+async function pullFromFirebase() {
+  const [sSnap, pSnap, cSnap, oSnap, paySnap, vSnap, fSnap] = await Promise.all([
+    firebaseDb.ref('elecgest/settings').once('value'),
+    firebaseDb.ref('elecgest/products').once('value'),
+    firebaseDb.ref('elecgest/clients').once('value'),
+    firebaseDb.ref('elecgest/orders').once('value'),
+    firebaseDb.ref('elecgest/payments').once('value'),
+    firebaseDb.ref('elecgest/sellers').once('value'),
+    firebaseDb.ref('elecgest/suppliers').once('value')
+  ]);
+
+  const hasRemoteData = pSnap.exists() || cSnap.exists() || oSnap.exists();
+
+  if (hasRemoteData) {
+    state.settings = sSnap.val() || state.settings;
+    state.products = Object.values(pSnap.val() || {});
+    state.clients = Object.values(cSnap.val() || {});
+    state.orders = Object.values(oSnap.val() || {});
+    state.payments = Object.values(paySnap.val() || {});
+    state.sellers = Object.values(vSnap.val() || {});
+    state.suppliers = Object.values(fSnap.val() || {});
+    saveLocal();
+    lastSynced = JSON.parse(JSON.stringify(state));
+  } else {
+    await pushFullState();
+    lastSynced = JSON.parse(JSON.stringify(state));
+  }
+}
+
+async function pushFullState() {
+  const updates = {};
+  updates['elecgest/settings'] = state.settings;
+  state.products.forEach(p => updates['elecgest/products/' + p.id] = p);
+  state.clients.forEach(c => updates['elecgest/clients/' + c.id] = c);
+  state.orders.forEach(o => updates['elecgest/orders/' + o.id] = o);
+  state.payments.forEach(p => updates['elecgest/payments/' + p.id] = p);
+  state.sellers.forEach(s => updates['elecgest/sellers/' + s.id] = s);
+  (state.suppliers || []).forEach(s => updates['elecgest/suppliers/' + s.id] = s);
+  await firebaseDb.ref().update(updates);
+}
+
+async function pushDiff() {
+  if (!firebaseDb || !lastSynced) return;
+  setSyncStatus('syncing');
+  try {
+    const updates = {};
+    let hasChanges = false;
+
+    if (JSON.stringify(state.settings) !== JSON.stringify(lastSynced.settings)) {
+      updates['elecgest/settings'] = state.settings;
+      hasChanges = true;
+    }
+
+    const colls = ['products', 'clients', 'orders', 'payments', 'sellers', 'suppliers'];
+    colls.forEach(coll => {
+      const current = state[coll] || [];
+      const last = lastSynced[coll] || [];
+      const lastMap = new Map(last.map(x => [x.id, x]));
+      const currentIds = new Set(current.map(x => x.id));
+
+      current.forEach(item => {
+        const oldItem = lastMap.get(item.id);
+        if (!oldItem || JSON.stringify(item) !== JSON.stringify(oldItem)) {
+          updates['elecgest/' + coll + '/' + item.id] = item;
+          hasChanges = true;
+        }
+      });
+
+      last.forEach(item => {
+        if (!currentIds.has(item.id)) {
+          updates['elecgest/' + coll + '/' + item.id] = null;
+          hasChanges = true;
+        }
+      });
+    });
+
+    if (hasChanges) await firebaseDb.ref().update(updates);
+    lastSynced = JSON.parse(JSON.stringify(state));
+    setSyncStatus('synced');
+  } catch (e) {
+    console.error('Push error:', e);
+    setSyncStatus('error');
+    toast('Erreur d\'envoi : ' + e.message, 'err');
+  }
+}
+
+function setupRealtimeListeners() {
+  listeners.forEach(l => { try { l.ref.off(l.event, l.cb); } catch(e){} });
+  listeners = [];
+
+  function bind(ref, event, cb) {
+    ref.on(event, cb);
+    listeners.push({ ref, event, cb });
+  }
+
+  bind(firebaseDb.ref('elecgest/settings'), 'value', snap => {
+    const v = snap.val();
+    if (v && JSON.stringify(v) !== JSON.stringify(state.settings)) {
+      state.settings = v;
+      saveLocal();
+      scheduleRender();
+    }
+  });
+
+  const colls = ['products', 'clients', 'orders', 'payments', 'sellers', 'suppliers'];
+  colls.forEach(coll => {
+    const ref = firebaseDb.ref('elecgest/' + coll);
+
+    bind(ref, 'child_added', snap => {
+      const item = snap.val();
+      if (!item) return;
+      if (!state[coll].find(x => x.id === item.id)) {
+        state[coll].push(item);
+        saveLocal();
+        scheduleRender();
+      }
+    });
+
+    bind(ref, 'child_changed', snap => {
+      const item = snap.val();
+      if (!item) return;
+      const idx = state[coll].findIndex(x => x.id === item.id);
+      if (idx >= 0 && JSON.stringify(state[coll][idx]) !== JSON.stringify(item)) {
+        state[coll][idx] = item;
+        saveLocal();
+        scheduleRender();
+      }
+    });
+
+    bind(ref, 'child_removed', snap => {
+      const item = snap.val();
+      if (!item) return;
+      state[coll] = state[coll].filter(x => x.id !== item.id);
+      saveLocal();
+      scheduleRender();
+    });
+  });
+}
+
+function scheduleRender() {
+  clearTimeout(renderTimeout);
+  renderTimeout = setTimeout(() => {
+    const hasOpenModal = $('#modalRoot').classList.contains('open');
+    const isEditing = (route === 'new-order' && draft && draft.lignes.length > 0) || hasOpenModal;
+
+    if (isEditing) {
+      pendingRefresh = true;
+      toast('🔄 Mises à jour reçues — terminez votre saisie', 'warn');
+      return;
+    }
+    render();
+  }, 250);
+}
+
+function save() {
+  saveLocal();
+  if (firebaseDb && lastSynced) {
+    clearTimeout(pushTimeout);
+    pushTimeout = setTimeout(pushDiff, 400);
+  } else if (firebaseDb && !lastSynced) {
+    pushFullState().then(() => {
+      lastSynced = JSON.parse(JSON.stringify(state));
+      setSyncStatus('synced');
+    }).catch(err => {
+      console.error(err);
+      setSyncStatus('error');
+    });
+  }
+}
 
 /* ========================================================================
    CALCULS MÉTIER
@@ -481,10 +840,6 @@ function orderStatus(o, paidMap) {
 function allCategories() {
   return [...new Set(state.products.map(p => p.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
-
-/* ========================================================================
-   RÈGLE MÉTIER : LIVRAISON BLOQUÉE SI STOCK NÉGATIF
-   ======================================================================== */
 function canBeDelivered(order) {
   const blockers = [];
   order.lignes.forEach(l => {
@@ -496,7 +851,6 @@ function canBeDelivered(order) {
   });
   return { ok: blockers.length === 0, blockers };
 }
-
 function checkAvailability(lignes) {
   const ruptures = [];
   lignes.forEach(l => {
@@ -510,7 +864,7 @@ function checkAvailability(lignes) {
 }
 
 /* ========================================================================
-   IMPORT / EXPORT EXCEL (.xlsx) avec photos
+   IMPORT / EXPORT EXCEL
    ======================================================================== */
 let _excelJsPromise = null;
 function loadExcelJS() {
@@ -520,31 +874,25 @@ function loadExcelJS() {
     const script = document.createElement('script');
     script.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
     script.onload = () => resolve(window.ExcelJS);
-    script.onerror = () => { _excelJsPromise = null; reject(new Error('Impossible de charger ExcelJS (vérifiez la connexion)')); };
+    script.onerror = () => { _excelJsPromise = null; reject(new Error('Impossible de charger ExcelJS')); };
     document.head.appendChild(script);
   });
   return _excelJsPromise;
 }
-
 function bufferToBase64(buffer) {
   let binary = '';
   const bytes = new Uint8Array(buffer);
   const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  }
+  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
   return btoa(binary);
 }
-
 function downloadBlob(blob, filename) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;
-  document.body.appendChild(a);
-  a.click();
+  document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
-
 async function imageToBase64Png(src) {
   if (!src) return null;
   if (src.startsWith('data:image/png;base64,')) return src.slice('data:image/png;base64,'.length);
@@ -570,17 +918,14 @@ async function imageToBase64Png(src) {
     img.src = src;
   });
 }
-
 async function exportStockXlsx() {
   const btn = $('#btnExportExcel');
   if (btn) { btn.disabled = true; btn.dataset.orig = btn.textContent; btn.textContent = '⏳ Export...'; }
   try {
-    toast('Préparation de l\'export Excel...', 'ok');
+    toast('Préparation de l\'export...', 'ok');
     const ExcelJS = await loadExcelJS();
     const wb = new ExcelJS.Workbook();
     wb.creator = state.settings.entreprise || 'ElecGest';
-    wb.created = new Date();
-
     const ws = wb.addWorksheet('Stock', { views: [{ state: 'frozen', ySplit: 1 }] });
     ws.columns = [
       { header: 'Photo', key: 'photo', width: 14 },
@@ -598,17 +943,11 @@ async function exportStockXlsx() {
     headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF3B82F6' } };
     headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
     headerRow.height = 28;
-
     for (let i = 0; i < state.products.length; i++) {
       const p = state.products[i];
-      const r = ws.addRow({
-        photo: '', ref: p.ref || '', nom: p.nom || '', cat: p.cat || '',
-        pa: p.prixAchat || 0, pv: p.prixVente || 0,
-        stock: p.stock ?? 0, seuil: p.stockMin ?? 0, desc: p.desc || ''
-      });
+      const r = ws.addRow({ photo: '', ref: p.ref || '', nom: p.nom || '', cat: p.cat || '', pa: p.prixAchat || 0, pv: p.prixVente || 0, stock: p.stock ?? 0, seuil: p.stockMin ?? 0, desc: p.desc || '' });
       r.height = 70;
       ['pa', 'pv'].forEach(k => { r.getCell(k).numFmt = '#,##0.00'; });
-      ['stock', 'seuil', 'photo'].forEach(k => { r.getCell(k).alignment = { vertical: 'middle', horizontal: 'center' }; });
       if (p.stock < 0) r.getCell('stock').font = { color: { argb: 'FFDC2626' }, bold: true };
       try {
         const pngBase64 = await imageToBase64Png(p.image);
@@ -616,51 +955,38 @@ async function exportStockXlsx() {
           const imgId = wb.addImage({ base64: pngBase64, extension: 'png' });
           ws.addImage(imgId, { tl: { col: 0, row: i + 1 }, ext: { width: 64, height: 64 }, editAs: 'oneCell' });
         }
-      } catch (e) { console.warn('Image export skip:', p.nom, e); }
+      } catch (e) { console.warn(e); }
     }
-
     const buffer = await wb.xlsx.writeBuffer();
-    downloadBlob(
-      new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-      'stock-' + todayISO() + '.xlsx'
-    );
+    downloadBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'stock-' + todayISO() + '.xlsx');
     toast(state.products.length + ' article(s) exportés ✅');
   } catch (err) {
-    console.error(err);
     toast('Erreur d\'export : ' + err.message, 'err');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.orig || '⬇️ Exporter Excel'; }
   }
 }
-
 async function importStockXlsx(file) {
   try {
-    toast('Lecture du fichier Excel...', 'ok');
+    toast('Lecture du fichier...', 'ok');
     const ExcelJS = await loadExcelJS();
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await file.arrayBuffer());
     const ws = wb.getWorksheet(1) || wb.worksheets[0];
-    if (!ws) throw new Error('Aucune feuille trouvée dans le fichier');
-
+    if (!ws) throw new Error('Aucune feuille trouvée');
     const imagesByRow = {};
     try {
-      const images = ws.getImages() || [];
-      images.forEach(img => {
+      (ws.getImages() || []).forEach(img => {
         const tl = img.range && img.range.tl;
         if (!tl) return;
         const rowZero = (tl.nativeRow !== undefined) ? tl.nativeRow : (tl.row !== undefined ? tl.row : -1);
         if (rowZero < 0) return;
-        const excelRow = rowZero + 1;
         try {
           const media = wb.getImage(img.imageId);
-          if (media && media.buffer) {
-            const ext = media.extension || 'png';
-            imagesByRow[excelRow] = 'data:image/' + ext + ';base64,' + bufferToBase64(media.buffer);
-          }
-        } catch (e) { console.warn('Image read:', e); }
+          if (media && media.buffer) imagesByRow[rowZero + 1] = 'data:image/' + (media.extension || 'png') + ';base64,' + bufferToBase64(media.buffer);
+        } catch (e) {}
       });
-    } catch (e) { console.warn('Pas d\'images dans le fichier:', e); }
-
+    } catch(e) {}
     const colMap = {};
     ws.getRow(1).eachCell((cell, colNumber) => {
       const h = String(cell.value || '').toLowerCase().trim();
@@ -674,8 +1000,7 @@ async function importStockXlsx(file) {
       else if (h.includes('seuil') || h.includes('alerte')) colMap.seuil = colNumber;
       else if (h.includes('description') || h.includes('descr')) colMap.desc = colNumber;
     });
-    if (!colMap.nom) throw new Error('Colonne « Nom » introuvable. Vérifiez les en-têtes du fichier.');
-
+    if (!colMap.nom) throw new Error('Colonne « Nom » introuvable.');
     const products = [];
     ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
       if (rowNumber === 1) return;
@@ -699,92 +1024,62 @@ async function importStockXlsx(file) {
         const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
         return isNaN(n) ? 0 : n;
       };
-      const refIn = String(getVal('ref') || '').trim();
       products.push({
-        id: uid(),
-        ref: refIn || '', // si vide, on l'assignera après
-        nom,
-        cat: String(getVal('cat') || '').trim() || 'Divers',
-        prixAchat: parseNum(getVal('pa')),
-        prixVente: parseNum(getVal('pv')),
-        stock: parseNum(getVal('stock')),
-        stockMin: parseNum(getVal('seuil')),
+        id: uid(), ref: String(getVal('ref') || '').trim() || '',
+        nom, cat: String(getVal('cat') || '').trim() || 'Divers',
+        prixAchat: parseNum(getVal('pa')), prixVente: parseNum(getVal('pv')),
+        stock: parseNum(getVal('stock')), stockMin: parseNum(getVal('seuil')),
         image: imagesByRow[rowNumber] || placeholder(nom, 210),
         desc: String(getVal('desc') || '').trim()
       });
     });
-
-    if (!products.length) throw new Error('Aucun article valide trouvé dans le fichier');
-    askImportChoice(products);
+    if (!products.length) throw new Error('Aucun article valide');
+    openModal(`Importer ${products.length} article(s)`, `
+      <p style="margin-top:0">Le fichier contient <b>${products.length}</b> article(s).</p>
+      <div style="background:var(--panel2);border-radius:11px;padding:14px">
+        <div style="margin-bottom:12px"><b>🔄 Remplacer</b><div class="muted" style="font-size:12.5px;margin-top:3px">Écrase le catalogue.</div></div>
+        <div><b>🔀 Fusionner</b><div class="muted" style="font-size:12.5px;margin-top:3px">Met à jour par référence, ajoute les nouveaux.</div></div>
+      </div>
+    `, `<button class="btn ghost" data-close>Annuler</button>
+        <button class="btn" id="impMerge">🔀 Fusionner</button>
+        <button class="btn primary" id="impReplace">🔄 Remplacer</button>`);
+    function finalizeRefs() {
+      let maxRef = 0;
+      state.products.forEach(p => {
+        const n = parseInt(String(p.ref || ''), 10);
+        if (!isNaN(n) && n > maxRef) maxRef = n;
+      });
+      let nextNum = maxRef + 1;
+      products.forEach(p => { if (!p.ref) p.ref = String(nextNum++); });
+    }
+    $('#impReplace').onclick = () => {
+      finalizeRefs();
+      state.products = products;
+      save(); closeModal(); render();
+      toast(products.length + ' article(s) importés', 'ok');
+    };
+    $('#impMerge').onclick = () => {
+      let added = 0, updated = 0, maxRef = 0;
+      state.products.forEach(p => {
+        const n = parseInt(String(p.ref || ''), 10);
+        if (!isNaN(n) && n > maxRef) maxRef = n;
+      });
+      let nextNum = maxRef + 1;
+      products.forEach(imp => {
+        if (!imp.ref) imp.ref = String(nextNum++);
+        const existing = state.products.find(p => p.ref && imp.ref && p.ref.toLowerCase() === imp.ref.toLowerCase());
+        if (existing) {
+          Object.assign(existing, { nom: imp.nom, cat: imp.cat, prixAchat: imp.prixAchat, prixVente: imp.prixVente, stock: imp.stock, stockMin: imp.stockMin, image: imp.image, desc: imp.desc });
+          updated++;
+        } else { state.products.push(imp); added++; }
+      });
+      save(); closeModal(); render();
+      toast(added + ' ajouté(s), ' + updated + ' mis à jour', 'ok');
+    };
   } catch (err) {
     console.error(err);
-    toast('Erreur d\'import : ' + err.message, 'err');
+    toast('Erreur : ' + err.message, 'err');
   }
-}
-
-function askImportChoice(products) {
-  openModal(`Importer ${products.length} article(s)`, `
-    <p style="margin-top:0">Le fichier contient <b>${products.length}</b> article(s) valides (photos incluses).</p>
-    <div style="background:var(--panel2);border-radius:11px;padding:14px;margin-bottom:14px">
-      <div style="margin-bottom:12px">
-        <b>🔄 Remplacer tout le stock</b>
-        <div class="muted" style="font-size:12.5px;margin-top:3px">Le catalogue actuel sera entièrement remplacé par le contenu du fichier.</div>
-      </div>
-      <div>
-        <b>🔀 Fusionner</b>
-        <div class="muted" style="font-size:12.5px;margin-top:3px">Les articles ayant la même référence seront mis à jour, les nouveaux seront ajoutés.</div>
-      </div>
-    </div>
-    <div class="hint">💡 Astuce : l'export génère un fichier avec les bonnes colonnes — utilisez-le comme modèle.</div>
-  `, `
-    <button class="btn ghost" data-close>Annuler</button>
-    <button class="btn" id="impMerge">🔀 Fusionner</button>
-    <button class="btn primary" id="impReplace">🔄 Remplacer</button>
-  `);
-
-  function finalize(refs) {
-    // Attribue des références auto aux articles sans ref
-    let startNum = 1;
-    const used = new Set(refs.map(p => p.ref).filter(Boolean));
-    const maxUsed = Math.max(0, ...refs.map(p => parseInt(p.ref, 10) || 0));
-    startNum = maxUsed + 1;
-    products.forEach(p => {
-      if (!p.ref) {
-        while (used.has(String(startNum))) startNum++;
-        p.ref = String(startNum);
-        used.add(p.ref);
-        startNum++;
-      }
-    });
-  }
-
-  $('#impReplace').onclick = () => {
-    finalize([]);
-    state.products = products;
-    save(); closeModal(); render();
-    toast(products.length + ' article(s) importés (remplacement)', 'ok');
-  };
-  $('#impMerge').onclick = () => {
-    finalize(state.products.map(p => p.ref));
-    let added = 0, updated = 0;
-    products.forEach(imp => {
-      const existing = state.products.find(p => p.ref && imp.ref && p.ref.toLowerCase() === imp.ref.toLowerCase());
-      if (existing) {
-        Object.assign(existing, {
-          nom: imp.nom, cat: imp.cat,
-          prixAchat: imp.prixAchat, prixVente: imp.prixVente,
-          stock: imp.stock, stockMin: imp.stockMin,
-          image: imp.image, desc: imp.desc
-        });
-        updated++;
-      } else {
-        state.products.push(imp);
-        added++;
-      }
-    });
-    save(); closeModal(); render();
-    toast(added + ' ajouté(s), ' + updated + ' mis à jour', 'ok');
-  };
 }
 
 /* ========================================================================
@@ -804,8 +1099,9 @@ function printOrder(orderId) {
 
   const lignesHTML = o.lignes.map(l => {
     const p = state.products.find(x => x.id === l.productId) || {};
+    const refHtml = isAchat ? '' : (p.ref ? `<br><small class="muted">Réf. ${esc(p.ref)}</small>` : '');
     return `<tr>
-      <td>${esc(l.nom)}<br><small class="muted">${esc(p.ref || '')}</small></td>
+      <td>${esc(l.nom)}${refHtml}</td>
       ${isAchat ? '' : `<td class="num">${money(l.prix)}</td>`}
       <td class="num">${l.qte}</td>
       ${isAchat ? '' : `<td class="num"><b>${money(l.prix * l.qte)}</b></td>`}
@@ -855,26 +1151,15 @@ function printOrder(orderId) {
       <button class="btn-close" onclick="window.close()">✕ Fermer</button>
     </div>
     <div class="header">
-      <div class="brand">
-        <h1>⚡ ${esc(state.settings.entreprise)}</h1>
-        <p>${esc(state.settings.adresse)}</p>
-        <p>Tél : ${esc(state.settings.tel)}</p>
-      </div>
-      <div class="doc-title">
-        <h2>${isAchat ? "Bon d'achat" : 'Bon de commande'}</h2>
-        <div class="num">N° ${esc(o.num)}</div>
-        <div class="date">Date : ${fmtDate(o.date)}</div>
-      </div>
+      <div class="brand"><h1>⚡ ${esc(state.settings.entreprise)}</h1><p>${esc(state.settings.adresse)}</p><p>Tél : ${esc(state.settings.tel)}</p></div>
+      <div class="doc-title"><h2>${isAchat ? "Bon d'achat" : 'Bon de commande'}</h2><div class="num">N° ${esc(o.num)}</div><div class="date">Date : ${fmtDate(o.date)}</div></div>
     </div>
     <div class="meta">
-      <div class="meta-box">
-        <div class="lbl">${isAchat ? 'Fournisseur' : 'Client'}</div>
-        <b>${esc(clientNom)}</b>
+      <div class="meta-box"><div class="lbl">${isAchat ? 'Fournisseur' : 'Client'}</div><b>${esc(clientNom)}</b>
         ${clientInfo ? `<small>${esc(clientInfo.tel || '')}${clientInfo.adresse ? ' · ' + esc(clientInfo.adresse) : ''}</small>` : ''}
         ${supplierInfo ? `<small>${esc(supplierInfo.tel || '')}${supplierInfo.adresse ? ' · ' + esc(supplierInfo.adresse) : ''}</small>` : ''}
       </div>
-      <div class="meta-box">
-        <div class="lbl">Livraison</div>
+      <div class="meta-box"><div class="lbl">Livraison</div>
         <b><span class="status-badge ${o.livre ? 'ok' : 'pending'}">${o.livre ? (isAchat ? '✅ Reçu' : '✅ Livré') : '⏳ En attente'}</span></b>
         ${o.dateLivraison ? `<small>Le ${fmtDate(o.dateLivraison)}</small>` : ''}
         ${!isAchat ? `<small>Vendeur : ${esc(o.vendeur || '—')}</small>` : ''}
@@ -888,19 +1173,14 @@ function printOrder(orderId) {
       <div><span>Sous-total</span><b>${money(t.brut)}</b></div>
       ${t.remise ? `<div><span>Remise</span><b>- ${money(t.remise)}</b></div>` : ''}
       <div class="big"><span>Total net</span><b>${money(t.net)}</b></div>
-      <div><span>Montant versé</span><b style="color:#059669">${money(paid)}</b></div>
-      <div><span>Reste à payer</span><b style="color:${reste > 0.009 ? '#dc2626' : '#059669'}">${money(reste)}</b></div>
+      <div><span>Versé</span><b style="color:#059669">${money(paid)}</b></div>
+      <div><span>Reste</span><b style="color:${reste > 0.009 ? '#dc2626' : '#059669'}">${money(reste)}</b></div>
     </div>` : ''}
     ${o.note ? `<div class="note"><b>Note :</b> ${esc(o.note)}</div>` : ''}
-    ${o.noteLivraison ? `<div class="note"><b>Livraison :</b> ${esc(o.noteLivraison)}</div>` : ''}
-    <div class="footer">
-      <div>Signature client : __________________</div>
-      <div>Signature entreprise : __________________</div>
-    </div>
+    <div class="footer"><div>Signature client : __________________</div><div>Signature entreprise : __________________</div></div>
   </body></html>`;
-
   const w = window.open('', '_blank', 'width=850,height=950');
-  if (!w) { toast('Autorisez les popups pour imprimer', 'err'); return; }
+  if (!w) { toast('Autorisez les popups', 'err'); return; }
   w.document.write(html);
   w.document.close();
 }
@@ -918,47 +1198,34 @@ function deliveryModal(o) {
     <div class="field col-span">
       <div style="background:rgba(239,68,68,.1);border:1px solid var(--danger);border-radius:11px;padding:12px">
         <b style="color:var(--danger);display:block;margin-bottom:8px">⛔ Livraison impossible — stock négatif</b>
-        ${check.blockers.map(r => `<div style="font-size:12.5px;margin-top:4px">• <b>${esc(r.nom)}</b> — stock actuel : <span style="color:var(--danger);font-weight:800">${r.stockActuel}</span> (manque ${r.manque})</div>`).join('')}
-        <div class="hint danger" style="margin-top:8px">Réapprovisionnez ces articles via un bon d'achat avant de marquer la commande comme livrée.</div>
+        ${check.blockers.map(r => `<div style="font-size:12.5px;margin-top:4px">• <b>${esc(r.nom)}</b> — stock : <span style="color:var(--danger);font-weight:800">${r.stockActuel}</span></div>`).join('')}
+        <div class="hint danger" style="margin-top:8px">Réapprovisionnez via un bon d'achat.</div>
       </div>
     </div>` : '';
 
-  openModal(`État de livraison — ${esc(o.num)}`, `
+  openModal(`Livraison — ${esc(o.num)}`, `
     <div class="form-grid">
       ${blockHTML}
       <div class="field col-span">
-        <label>Statut de livraison</label>
+        <label>Statut</label>
         <select id="dlv-status" ${blocked ? 'disabled' : ''}>
-          <option value="0" ${!o.livre ? 'selected' : ''}>⏳ En attente de livraison</option>
-          <option value="1" ${o.livre ? 'selected' : ''} ${blocked ? 'disabled' : ''}>✅ ${isAchat ? 'Marchandise reçue' : 'Commande livrée'}</option>
+          <option value="0" ${!o.livre ? 'selected' : ''}>⏳ En attente</option>
+          <option value="1" ${o.livre ? 'selected' : ''} ${blocked ? 'disabled' : ''}>✅ ${isAchat ? 'Reçu' : 'Livré'}</option>
         </select>
       </div>
-      <div class="field">
-        <label>Date de livraison</label>
-        <input type="date" id="dlv-date" value="${currentDate}">
-      </div>
-      <div class="field">
-        <label>Note de livraison</label>
-        <input id="dlv-note" value="${esc(o.noteLivraison || '')}" placeholder="Transporteur, BL, remarque...">
-      </div>
-      <div class="field col-span">
-        <div class="hint">
-          ℹ️ ${isAchat
-            ? 'Le passage à « Reçu » ajoutera automatiquement les quantités au stock. Le retour à « En attente » les retirera.'
-            : 'La livraison est bloquée tant qu\'un article de la commande est en stock négatif.'}
-        </div>
-      </div>
+      <div class="field"><label>Date</label><input type="date" id="dlv-date" value="${currentDate}"></div>
+      <div class="field"><label>Note</label><input id="dlv-note" value="${esc(o.noteLivraison || '')}"></div>
     </div>
   `, `<button class="btn ghost" data-close>Annuler</button>
       <button class="btn primary" id="dlv-save" ${blocked ? 'disabled' : ''}>✅ Enregistrer</button>`);
 
   $('#dlv-save').onclick = () => {
-    if (blocked) return toast('Stock négatif : livraison impossible', 'err');
+    if (blocked) return toast('Stock négatif', 'err');
     const wasLivre = !!o.livre;
     const nowLivre = $('#dlv-status').value === '1';
     if (!isAchat && nowLivre) {
       const checkNow = canBeDelivered(o);
-      if (!checkNow.ok) return toast('⛔ Stock négatif sur ' + checkNow.blockers.length + ' article(s) : livraison impossible', 'err');
+      if (!checkNow.ok) return toast('⛔ Stock négatif', 'err');
     }
     o.livre = nowLivre;
     o.dateLivraison = $('#dlv-date').value || (nowLivre ? todayISO() : '');
@@ -971,11 +1238,7 @@ function deliveryModal(o) {
       });
     }
     save(); closeModal(); render();
-    if (wasLivre !== nowLivre) {
-      toast(nowLivre ? (isAchat ? '✅ Marchandise reçue, stock mis à jour' : '✅ Commande livrée') : '⏳ Statut : en attente de livraison');
-    } else {
-      toast('Informations de livraison mises à jour');
-    }
+    toast(nowLivre ? '✅ Livré' : '⏳ En attente');
   };
 }
 
@@ -996,7 +1259,7 @@ function toast(msg, type = 'ok') {
   el.className = 'toast ' + (type === 'ok' ? '' : type);
   el.textContent = msg;
   $('#toastRoot').appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = '.3s'; setTimeout(() => el.remove(), 300); }, 3200);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = '.3s'; setTimeout(() => el.remove(), 300); }, 3500);
 }
 function openModal(title, body, footer) {
   const root = $('#modalRoot');
@@ -1012,6 +1275,7 @@ function closeModal() {
   const r = $('#modalRoot');
   r.classList.remove('open');
   setTimeout(() => { r.innerHTML = ''; }, 150);
+  if (pendingRefresh) { pendingRefresh = false; setTimeout(render, 250); }
 }
 $('#modalRoot').addEventListener('click', e => {
   if (e.target.matches('[data-close]') || e.target.classList.contains('modal-backdrop')) closeModal();
@@ -1086,7 +1350,7 @@ const TITLES = {
 };
 
 let route = 'dashboard';
-function setRoute(r) { route = r; window.scrollTo({ top: 0 }); render(); }
+function setRoute(r) { route = r; window.scrollTo({ top: 0 }); pendingRefresh = false; render(); }
 
 document.addEventListener('click', e => {
   const r = e.target.closest('[data-route]');
@@ -1166,20 +1430,19 @@ function viewDashboard() {
     if (m) m.val += orderTotals(o).net;
   });
   const maxV = Math.max(...months.map(m => m.val), 1);
-
   const recent = ventes.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
 
   return `
   <div class="grid g4" style="margin-bottom:16px">
     <div class="kpi"><div class="lbl">Chiffre d'affaires</div><div class="val">${money(ca)}</div><div class="sub">${ventes.length} commandes</div></div>
-    <div class="kpi ok"><div class="lbl">Total encaissé</div><div class="val">${money(encaisse)}</div><div class="sub">${state.payments.length} versements</div></div>
-    <div class="kpi ${reste > 0 ? 'danger' : 'ok'}"><div class="lbl">Reste à recouvrer</div><div class="val">${money(reste)}</div><div class="sub">Créances clients</div></div>
-    <div class="kpi ${nonLivrees ? 'warn' : 'ok'}"><div class="lbl">À livrer</div><div class="val">${nonLivrees}</div><div class="sub">commandes en attente</div></div>
+    <div class="kpi ok"><div class="lbl">Encaissé</div><div class="val">${money(encaisse)}</div><div class="sub">${state.payments.length} versements</div></div>
+    <div class="kpi ${reste > 0 ? 'danger' : 'ok'}"><div class="lbl">Reste à recouvrer</div><div class="val">${money(reste)}</div><div class="sub">Créances</div></div>
+    <div class="kpi ${nonLivrees ? 'warn' : 'ok'}"><div class="lbl">À livrer</div><div class="val">${nonLivrees}</div><div class="sub">commandes</div></div>
   </div>
 
   <div class="split" style="margin-bottom:16px">
     <section class="card">
-      <h2><span class="dot"></span>Évolution des ventes (6 derniers mois)</h2>
+      <h2><span class="dot"></span>Évolution (6 mois)</h2>
       <div class="chart">
         ${months.map(m => `<div class="bar-wrap">
           <div class="bar" style="height:${Math.max(4, (m.val / maxV) * 100)}%"><span>${m.val ? (m.val / 1000).toFixed(0) + 'k' : ''}</span></div>
@@ -1187,14 +1450,14 @@ function viewDashboard() {
       </div>
     </section>
     <section class="card">
-      <h2><span class="dot"></span>Alertes de stock</h2>
+      <h2><span class="dot"></span>Alertes stock</h2>
       ${alertes.length ? `<div class="alert-list">${alertes.slice(0, 6).map(p => `
         <div class="alert-item">
           <img src="${p.image}" alt="">
-          <div style="flex:1"><b>${esc(p.nom)}</b><br><small>Réf. ${esc(p.ref)}</small></div>
-          <span class="badge ${p.stock < 0 ? 'danger' : p.stock === 0 ? 'danger' : 'warn'}">${p.stock < 0 ? '⛔ ' + p.stock : p.stock + ' en stock'}</span>
+          <div style="flex:1"><b>${esc(p.nom)}</b><br><small>Réf. #${esc(p.ref)}</small></div>
+          <span class="badge ${p.stock < 0 ? 'danger' : p.stock === 0 ? 'danger' : 'warn'}">${p.stock < 0 ? '⛔ ' + p.stock : p.stock}</span>
         </div>`).join('')}</div>`
-      : `<p class="muted" style="margin:0">✅ Aucune alerte, tous les stocks sont suffisants.</p>`}
+      : `<p class="muted" style="margin:0">✅ Aucune alerte</p>`}
     </section>
   </div>
 
@@ -1213,7 +1476,7 @@ function viewDashboard() {
             <td class="num"><b>${money(orderTotals(o).net)}</b></td>
             <td><span class="badge ${st.k}">${st.label}</span></td>
             <td>${o.livre
-              ? `<span class="dlv-chip ok">✅ Livré${o.dateLivraison ? ' <small>· ' + fmtDate(o.dateLivraison) + '</small>' : ''}</span>`
+              ? `<span class="dlv-chip ok">✅ Livré</span>`
               : canDeliver
                 ? '<span class="dlv-chip pending">⏳ En attente</span>'
                 : '<span class="dlv-chip blocked">⛔ Stock négatif</span>'}</td>
@@ -1223,7 +1486,7 @@ function viewDashboard() {
       </table></div>
     </section>
     <section class="card">
-      <h2><span class="dot"></span>Top clients (par CA)</h2>
+      <h2><span class="dot"></span>Top clients</h2>
       <ul class="list-clean">
         ${state.clients.map(c => ({ c, v: clientDue(c.id) }))
           .filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 6)
@@ -1242,7 +1505,6 @@ function viewDashboard() {
    2. NOUVELLE COMMANDE
    ======================================================================== */
 let draft = null;
-
 function newDraft() {
   return {
     type: 'vente', date: todayISO(), vendeur: state.sellers[0]?.nom || '',
@@ -1253,18 +1515,16 @@ function newDraft() {
 function viewNewOrder() {
   if (!draft) draft = newDraft();
   const d = draft;
-
   return `
   <div class="split">
     <div class="grid" style="gap:16px">
       <section class="card">
         <h2><span class="dot"></span>Sélection des produits</h2>
         <div class="field ac-wrap">
-          <label>Rechercher un article (nom ou référence)</label>
+          <label>Rechercher un article</label>
           <input id="prodSearch" placeholder="Ex : disjoncteur, 1, LED..." autocomplete="off">
           <div class="ac-list" id="prodList"></div>
         </div>
-
         <div class="tbl-wrap" style="margin-top:14px">
           <table>
             <thead><tr><th>Article</th><th class="num">P.U.</th><th class="num" style="width:120px">Qté</th><th class="num">Total</th><th style="width:44px"></th></tr></thead>
@@ -1277,41 +1537,25 @@ function viewNewOrder() {
     <section class="card">
       <h2><span class="dot"></span>Informations de vente</h2>
       <div class="form-grid" style="grid-template-columns:1fr">
-        <div class="field">
-          <label>Vendeur</label>
-          <select id="f-vendeur">
-            ${state.sellers.map(s => `<option ${s.nom === d.vendeur ? 'selected' : ''}>${esc(s.nom)}</option>`).join('')}
-          </select>
+        <div class="field"><label>Vendeur</label>
+          <select id="f-vendeur">${state.sellers.map(s => `<option ${s.nom === d.vendeur ? 'selected' : ''}>${esc(s.nom)}</option>`).join('')}</select>
         </div>
         <div class="field">
           <label>Client</label>
           <div class="ac-wrap">
-            <input id="f-client" placeholder="Rechercher ou saisir un client..." value="${esc(d.clientNom)}" autocomplete="off">
+            <input id="f-client" placeholder="Rechercher..." value="${esc(d.clientNom)}" autocomplete="off">
             <div class="ac-list" id="clientList"></div>
           </div>
           <div class="hint" id="clientInfo"></div>
         </div>
-        <div class="field">
-          <label>Date de la commande</label>
-          <input type="date" id="f-date" value="${d.date}">
-        </div>
-        <div class="field">
-          <label>Montant de la remise (${state.settings.devise})</label>
-          <input type="number" id="f-remise" min="0" step="0.01" value="${d.remise}">
-        </div>
-        <div class="field">
-          <label>Montant versé (${state.settings.devise})</label>
-          <input type="number" id="f-verse" min="0" step="0.01" value="${d.verse}">
-        </div>
-        <div class="field">
-          <label>Statut de livraison</label>
+        <div class="field"><label>Date</label><input type="date" id="f-date" value="${d.date}"></div>
+        <div class="field"><label>Remise (${state.settings.devise})</label><input type="number" id="f-remise" min="0" step="0.01" value="${d.remise}"></div>
+        <div class="field"><label>Montant versé (${state.settings.devise})</label><input type="number" id="f-verse" min="0" step="0.01" value="${d.verse}"></div>
+        <div class="field"><label>Livraison</label>
           <label class="switch"><input type="checkbox" id="f-livre" ${d.livre ? 'checked' : ''}><span></span> Commande livrée</label>
           <div class="hint" id="livreHint"></div>
         </div>
-        <div class="field">
-          <label>Note</label>
-          <textarea id="f-note" placeholder="Remarque, conditions de paiement...">${esc(d.note)}</textarea>
-        </div>
+        <div class="field"><label>Note</label><textarea id="f-note">${esc(d.note)}</textarea></div>
       </div>
     </section>
   </div>
@@ -1321,21 +1565,21 @@ function viewNewOrder() {
     <div id="totalsBox">${totalsHTML(d)}</div>
     <div style="display:flex;gap:9px;margin-top:14px;flex-wrap:wrap">
       <button class="btn ghost" id="btnReset" style="flex:1;min-width:140px">Réinitialiser</button>
-      <button class="btn primary" id="btnSaveOrder" style="flex:2;min-width:200px">💾 Enregistrer la commande</button>
+      <button class="btn primary" id="btnSaveOrder" style="flex:2;min-width:200px">💾 Enregistrer</button>
     </div>
   </section>`;
 }
 
 function linesHTML(d) {
-  if (!d.lignes.length) return `<tr><td colspan="5" class="empty">Aucun article — recherchez un produit ci-dessus.</td></tr>`;
+  if (!d.lignes.length) return `<tr><td colspan="5" class="empty">Aucun article.</td></tr>`;
   return d.lignes.map((l, i) => {
     const p = state.products.find(x => x.id === l.productId) || {};
     const stockOk = p.stock >= l.qte;
     const manque = stockOk ? 0 : l.qte - p.stock;
     return `<tr class="${stockOk ? '' : 'shortage'}">
-      <td><div class="prod-cell"><img src="${p.image || ''}" alt="">
-        <div><b>${esc(l.nom)}</b><small>Réf. ${esc(p.ref || '')} · stock ${p.stock}</small>
-        ${stockOk ? '' : `<span class="stock-warn">⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - l.qte}</span>`}
+      <td><div class="prod-cell"><img src="${p.image || ''}">
+        <div><b>${esc(l.nom)}</b><small>Réf. #${esc(p.ref || '')} · stock ${p.stock}</small>
+        ${stockOk ? '' : `<span class="stock-warn">⛔ Manque ${manque}</span>`}
         </div></div></td>
       <td class="num">${money(l.prix)}</td>
       <td class="num">${qtyStepperHTML(l.qte, `data-idx="${i}"`)}</td>
@@ -1352,25 +1596,23 @@ function totalsHTML(d) {
   const verse = Number(d.verse) || 0;
   const reste = net - verse;
   const ruptures = checkAvailability(d.lignes);
-
   return `
     ${ruptures.length ? `<div style="background:rgba(245,158,11,.12);border:1px solid var(--warn);border-radius:11px;padding:12px;margin-bottom:12px">
-      <b style="color:var(--warn);display:block;margin-bottom:6px">ℹ️ Stock insuffisant — le stock passera en négatif</b>
-      ${ruptures.map(r => `<div style="font-size:12.5px;margin-top:3px">• <b>${esc(r.nom)}</b> : demandé ${r.qteDemandee}, disponible ${r.stockDispo} <span style="color:var(--danger);font-weight:800">(manque ${r.manque} → stock final ${r.stockDispo - r.qteDemandee})</span></div>`).join('')}
-      <div class="hint danger" style="margin-top:8px">⚠ La commande ne pourra pas être livrée tant que le stock de ces articles sera négatif. Réapprovisionnez-les via un bon d'achat.</div>
+      <b style="color:var(--warn);display:block;margin-bottom:6px">ℹ️ Stock insuffisant</b>
+      ${ruptures.map(r => `<div style="font-size:12.5px;margin-top:3px">• <b>${esc(r.nom)}</b> : demandé ${r.qteDemandee}, dispo ${r.stockDispo}</div>`).join('')}
+      <div class="hint danger" style="margin-top:8px">Livraison bloquée tant que le stock est négatif.</div>
     </div>` : ''}
     <div class="totbox">
-      <div class="totrow"><span>Sous-total (${d.lignes.length} article${d.lignes.length > 1 ? 's' : ''})</span><b>${money(brut)}</b></div>
+      <div class="totrow"><span>Sous-total</span><b>${money(brut)}</b></div>
       <div class="totrow"><span>Remise</span><b style="color:var(--danger)">− ${money(remise)}</b></div>
       <div class="totrow big"><span>Total net</span><b>${money(net)}</b></div>
-      <div class="totrow"><span>Montant versé</span><b style="color:var(--ok)">${money(verse)}</b></div>
-      <div class="totrow"><span>Reste à payer</span><b style="color:${reste > 0 ? 'var(--danger)' : 'var(--ok)'}">${money(reste)}</b></div>
+      <div class="totrow"><span>Versé</span><b style="color:var(--ok)">${money(verse)}</b></div>
+      <div class="totrow"><span>Reste</span><b style="color:${reste > 0 ? 'var(--danger)' : 'var(--ok)'}">${money(reste)}</b></div>
     </div>`;
 }
 
 function bindNewOrder() {
   const d = draft;
-
   const pInput = $('#prodSearch'), pList = $('#prodList');
   setupAutocomplete(pInput, pList,
     q => state.products
@@ -1378,8 +1620,7 @@ function bindNewOrder() {
       .slice(0, 8)
       .map(p => ({
         p,
-        html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>Réf. ${esc(p.ref)} · Stock : ${p.stock}</small></div>
-               <span class="price">${money(p.prixVente)}</span>`
+        html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>Réf. #${esc(p.ref)} · Stock : ${p.stock}</small></div><span class="price">${money(p.prixVente)}</span>`
       })),
     it => {
       const p = it.p;
@@ -1410,7 +1651,7 @@ function bindNewOrder() {
         state.clients.push(c); save();
         d.clientId = c.id; d.clientNom = c.nom;
         cInput.value = c.nom;
-        toast('Client « ' + nom + ' » créé');
+        toast('Client créé');
       } else {
         d.clientId = it.c.id; d.clientNom = it.c.nom;
         cInput.value = it.c.nom;
@@ -1425,8 +1666,8 @@ function bindNewOrder() {
     if (!info) return;
     if (d.clientId) {
       const bal = clientBalance(d.clientId);
-      info.innerHTML = `Solde actuel : <b style="color:${bal > 0 ? 'var(--danger)' : 'var(--ok)'}">${money(bal)}</b> · ${state.orders.filter(o => o.clientId === d.clientId && o.type === 'vente').length} commande(s)`;
-    } else info.textContent = d.clientNom ? 'Nouveau client (sera créé à l\'enregistrement)' : '';
+      info.innerHTML = `Solde : <b style="color:${bal > 0 ? 'var(--danger)' : 'var(--ok)'}">${money(bal)}</b>`;
+    } else info.textContent = d.clientNom ? 'Nouveau client' : '';
   }
   updateClientInfo();
 
@@ -1434,13 +1675,8 @@ function bindNewOrder() {
     const hint = $('#livreHint');
     if (!hint) return;
     const ruptures = checkAvailability(d.lignes);
-    if (ruptures.length) {
-      hint.className = 'hint warn';
-      hint.textContent = '⚠ Stock insuffisant : la commande ne pourra pas être livrée tant que le stock sera négatif.';
-    } else {
-      hint.className = 'hint';
-      hint.textContent = '';
-    }
+    if (ruptures.length) { hint.className = 'hint warn'; hint.textContent = '⚠ Livraison bloquée (stock)'; }
+    else { hint.className = 'hint'; hint.textContent = ''; }
   }
 
   $('#f-vendeur').onchange = e => { d.vendeur = e.target.value; };
@@ -1460,9 +1696,8 @@ function bindNewOrder() {
       const stepper = (plus || minus).parentElement;
       const input = stepper.querySelector('input.qty');
       const i = +input.dataset.idx;
-      const step = plus ? 1 : -1;
       const current = +d.lignes[i].qte || 1;
-      const next = Math.max(1, current + step);
+      const next = Math.max(1, current + (plus ? 1 : -1));
       d.lignes[i].qte = next;
       input.value = next;
       refreshDraft();
@@ -1476,28 +1711,6 @@ function bindNewOrder() {
     if (e.target.value === '' || e.target.value === '0') return;
     d.lignes[i].qte = v;
     refreshTotals();
-    const row = e.target.closest('tr');
-    if (row) {
-      const cellTotal = row.querySelectorAll('td')[3];
-      if (cellTotal) cellTotal.innerHTML = `<b>${money(d.lignes[i].prix * v)}</b>`;
-      const p = state.products.find(x => x.id === d.lignes[i].productId) || {};
-      const small = row.querySelector('.prod-cell small');
-      const warn = row.querySelector('.stock-warn');
-      const stockOk = p.stock >= v;
-      const manque = stockOk ? 0 : v - p.stock;
-      if (small) small.textContent = `Réf. ${p.ref || ''} · stock ${p.stock}`;
-      if (stockOk) {
-        row.classList.remove('shortage');
-        if (warn) warn.remove();
-      } else {
-        row.classList.add('shortage');
-        if (warn) warn.textContent = `⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - v}`;
-        else {
-          const div = row.querySelector('.prod-cell div');
-          if (div) div.insertAdjacentHTML('beforeend', `<span class="stock-warn">⛔ Manque ${manque} unité(s) — stock deviendra ${p.stock - v}</span>`);
-        }
-      }
-    }
   });
   linesBody.addEventListener('blur', e => {
     if (!e.target.classList.contains('qty')) return;
@@ -1512,7 +1725,7 @@ function bindNewOrder() {
     if (e.key === 'Enter' && e.target.classList.contains('qty')) { e.preventDefault(); e.target.blur(); }
   });
 
-  $('#btnReset').onclick = () => { draft = newDraft(); render(); toast('Formulaire réinitialisé'); };
+  $('#btnReset').onclick = () => { draft = newDraft(); render(); toast('Réinitialisé'); };
   $('#btnSaveOrder').onclick = saveOrder;
   updateLivreHint();
 }
@@ -1520,14 +1733,6 @@ function bindNewOrder() {
 function refreshDraft() {
   const body = $('#linesBody');
   if (body) body.innerHTML = linesHTML(draft);
-  const hint = $('#livreHint');
-  if (hint) {
-    const ruptures = checkAvailability(draft.lignes);
-    if (ruptures.length) {
-      hint.className = 'hint warn';
-      hint.textContent = '⚠ Stock insuffisant : la commande ne pourra pas être livrée tant que le stock sera négatif.';
-    } else { hint.className = 'hint'; hint.textContent = ''; }
-  }
   refreshTotals();
 }
 function refreshTotals() {
@@ -1542,11 +1747,10 @@ function saveOrder() {
   let clientId = d.clientId;
   if (!clientId) {
     const nom = ($('#f-client').value || '').trim();
-    if (!nom) return toast('Sélectionnez ou saisissez un client', 'err');
+    if (!nom) return toast('Sélectionnez un client', 'err');
     const c = { id: uid(), nom, tel: '', email: '', adresse: '', note: '' };
     state.clients.push(c); clientId = c.id;
   }
-
   const order = {
     id: uid(), type: 'vente', num: nextNum('vente'), date: d.date,
     clientId, vendeur: d.vendeur, remise: +d.remise || 0,
@@ -1555,31 +1759,24 @@ function saveOrder() {
     createdAt: new Date().toISOString()
   };
   state.orders.push(order);
-
   order.lignes.forEach(l => {
     const p = state.products.find(x => x.id === l.productId);
     if (p) p.stock -= l.qte;
   });
-
   const checkAfter = canBeDelivered(order);
   if (!!d.livre && checkAfter.ok) {
     order.livre = true;
     order.dateLivraison = d.date;
-  } else if (!!d.livre && !checkAfter.ok) {
-    toast('⚠ Stock négatif : la commande est enregistrée SANS livraison', 'warn');
   }
-
   const verse = +d.verse || 0;
   if (verse > 0) {
     state.payments.push({
       id: uid(), clientId, date: d.date, montant: verse, mode: 'Espèces',
-      note: 'Versement à la commande ' + order.num,
-      allocations: [{ orderId: order.id, montant: verse }]
+      note: 'Versement ' + order.num, allocations: [{ orderId: order.id, montant: verse }]
     });
   }
-
   save();
-  if (ruptures.length) toast('Commande ' + order.num + ' enregistrée — ⚠ stock négatif, livraison bloquée', 'warn');
+  if (ruptures.length) toast('Commande ' + order.num + ' — ⚠ stock négatif', 'warn');
   else toast('Commande ' + order.num + ' enregistrée ✅');
   draft = null;
   setRoute('orders');
@@ -1605,39 +1802,36 @@ function viewOrders() {
   if (ui.orders.dlv === 'delivered') rows = rows.filter(o => o.livre);
   if (ui.orders.dlv === 'pending') rows = rows.filter(o => !o.livre);
   if (ui.orders.dlv === 'blocked') rows = rows.filter(o => !o.livre && !canBeDelivered(o).ok);
-
   rows = applySort(rows, 'orders', {
     num: o => o.num, date: o => o.date, client: o => clientName(o.clientId),
     vendeur: o => o.vendeur, total: o => orderTotals(o).net,
     paid: o => orderPaid(o.id, paidMap), reste: o => orderTotals(o).net - orderPaid(o.id, paidMap),
     livre: o => o.livre ? 1 : 0
   });
-
   const nbPending = state.orders.filter(o => o.type === 'vente' && !o.livre).length;
   const nbBlocked = state.orders.filter(o => o.type === 'vente' && !o.livre && !canBeDelivered(o).ok).length;
 
   return `
   <section class="card">
     <div class="toolbar">
-      <div class="search"><input data-search="orders" value="${esc(ui.orders.q)}" placeholder="Rechercher par n°, client, vendeur..."></div>
+      <div class="search"><input data-search="orders" value="${esc(ui.orders.q)}" placeholder="Rechercher..."></div>
       <div class="chips">
         ${[['all','Toutes'],['unpaid','Impayées'],['partial','Partielles'],['paid','Payées']]
           .map(([k, l]) => `<button class="chip ${ui.orders.filter === k ? 'active' : ''}" onclick="ui.orders.filter='${k}';render()">${l}</button>`).join('')}
       </div>
       <select data-filter="orders.dlv">
-        <option value="all" ${ui.orders.dlv === 'all' ? 'selected' : ''}>Toutes livraisons</option>
+        <option value="all" ${ui.orders.dlv === 'all' ? 'selected' : ''}>Toutes</option>
         <option value="delivered" ${ui.orders.dlv === 'delivered' ? 'selected' : ''}>✅ Livrées</option>
         <option value="pending" ${ui.orders.dlv === 'pending' ? 'selected' : ''}>⏳ En attente (${nbPending})</option>
-        <option value="blocked" ${ui.orders.dlv === 'blocked' ? 'selected' : ''}>⛔ Bloquées stock négatif (${nbBlocked})</option>
+        <option value="blocked" ${ui.orders.dlv === 'blocked' ? 'selected' : ''}>⛔ Bloquées (${nbBlocked})</option>
       </select>
       <button class="btn primary" data-route="new-order">＋ Nouvelle commande</button>
     </div>
-
     <div class="tbl-wrap"><table>
       <thead><tr>
         ${tableHeader([
           { key: 'num', label: 'N°' }, { key: 'date', label: 'Date' }, { key: 'client', label: 'Client' },
-          { key: 'vendeur', label: 'Vendeur' }, { key: 'total', label: 'Total net', cls: 'num' },
+          { key: 'vendeur', label: 'Vendeur' }, { key: 'total', label: 'Total', cls: 'num' },
           { key: 'paid', label: 'Versé', cls: 'num' }, { key: 'reste', label: 'Reste', cls: 'num' }
         ], 'orders')}
         <th>Paiement</th><th>Livraison</th><th style="width:180px">Actions</th>
@@ -1666,11 +1860,11 @@ function viewOrders() {
             <button class="icon-btn" title="Détails" data-act="view" data-id="${o.id}">👁</button>
             <button class="icon-btn" title="Imprimer" data-act="print" data-id="${o.id}">🖨</button>
             <button class="icon-btn" title="Encaisser" data-act="pay" data-id="${o.id}">💰</button>
-            <button class="icon-btn" title="État de livraison" data-act="toggle" data-id="${o.id}">🚚</button>
+            <button class="icon-btn" title="Livraison" data-act="toggle" data-id="${o.id}">🚚</button>
             <button class="icon-btn danger" title="Supprimer" data-act="del" data-id="${o.id}">🗑</button>
           </td>
         </tr>`;
-      }).join('') : `<tr><td colspan="11" class="empty">Aucune commande trouvée</td></tr>`}</tbody>
+      }).join('') : `<tr><td colspan="11" class="empty">Aucune commande</td></tr>`}</tbody>
     </table></div>
   </section>`;
 }
@@ -1691,16 +1885,15 @@ function bindOrders() {
     if (b.dataset.act === 'pay') payOrderModal(o);
     if (b.dataset.act === 'toggle') deliveryModal(o);
     if (b.dataset.act === 'del') {
-      if (!confirm('Supprimer la commande ' + o.num + ' ? Le stock sera restitué.')) return;
+      if (!confirm('Supprimer ' + o.num + ' ?')) return;
       o.lignes.forEach(l => {
         const p = state.products.find(x => x.id === l.productId);
         if (p) p.stock += l.qte;
       });
       state.payments = state.payments.filter(p => !(p.allocations || []).some(a => a.orderId === o.id) || p.allocations.length > 1);
       state.payments.forEach(p => { p.allocations = (p.allocations || []).filter(a => a.orderId !== o.id); });
-      state.payments = state.payments.filter(p => p.allocations.length > 0 || p.montant === 0 ? true : p.allocations.length > 0);
       state.orders = state.orders.filter(x => x.id !== id);
-      save(); render(); toast('Commande supprimée', 'warn');
+      save(); render(); toast('Supprimée', 'warn');
     }
   });
   bindQuickPrintDashboard();
@@ -1733,40 +1926,29 @@ function orderDetailModal(o) {
       <div class="totrow"><span>Paiement</span><b><span class="badge ${st.k}">${st.label}</span></b></div>
       <div class="totrow" style="grid-column:1/-1"><span>Livraison</span><b>${o.livre
         ? `<span class="dlv-chip ok">✅ Livré${o.dateLivraison ? ' le ' + fmtDate(o.dateLivraison) : ''}</span>`
-        : check.ok
-          ? '<span class="dlv-chip pending">⏳ En attente</span>'
-          : '<span class="dlv-chip blocked">⛔ Stock négatif — livraison bloquée</span>'}</b></div>
-      ${!o.livre && !check.ok ? `<div class="totrow" style="grid-column:1/-1;background:rgba(239,68,68,.08);padding:10px;border-radius:10px">
-        <span style="color:var(--danger);font-weight:700">Articles en stock négatif :</span>
-        <b style="color:var(--danger);text-align:right">${check.blockers.map(r => `${esc(r.nom)} (${r.stockActuel})`).join(', ')}</b>
-      </div>` : ''}
-      ${o.noteLivraison ? `<div class="totrow" style="grid-column:1/-1"><span>Note livraison</span><b>${esc(o.noteLivraison)}</b></div>` : ''}
+        : check.ok ? '<span class="dlv-chip pending">⏳ En attente</span>'
+        : '<span class="dlv-chip blocked">⛔ Stock négatif</span>'}</b></div>
     </div>
-
     <div class="tbl-wrap"><table>
       <thead><tr><th>Article</th><th class="num">P.U.</th><th class="num">Qté</th><th class="num">Total</th></tr></thead>
       <tbody>${o.lignes.map(l => {
         const p = state.products.find(x => x.id === l.productId) || {};
-        return `<tr><td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>Réf. ${esc(p.ref || '')}</small></div></div></td>
+        return `<tr><td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>Réf. #${esc(p.ref || '')}</small></div></div></td>
         <td class="num">${money(l.prix)}</td><td class="num">${l.qte}</td><td class="num"><b>${money(l.prix * l.qte)}</b></td></tr>`;
       }).join('')}</tbody>
     </table></div>
-
     <div class="totbox">
       <div class="totrow"><span>Sous-total</span><b>${money(t.brut)}</b></div>
       <div class="totrow"><span>Remise</span><b style="color:var(--danger)">− ${money(t.remise)}</b></div>
       <div class="totrow big"><span>Total net</span><b>${money(t.net)}</b></div>
-      <div class="totrow"><span>Total versé</span><b style="color:var(--ok)">${money(paid)}</b></div>
-      <div class="totrow"><span>Reste à payer</span><b style="color:${t.net - paid > 0.009 ? 'var(--danger)' : 'var(--ok)'}">${money(t.net - paid)}</b></div>
+      <div class="totrow"><span>Versé</span><b style="color:var(--ok)">${money(paid)}</b></div>
+      <div class="totrow"><span>Reste</span><b style="color:${t.net - paid > 0.009 ? 'var(--danger)' : 'var(--ok)'}">${money(t.net - paid)}</b></div>
     </div>
-
-    ${payments.length ? `<h4 style="margin:16px 0 8px">Versements liés</h4>
+    ${payments.length ? `<h4 style="margin:16px 0 8px">Versements</h4>
       <ul class="list-clean">${payments.map(p => {
         const a = p.allocations.find(x => x.orderId === o.id);
         return `<li><span>${fmtDate(p.date)} · ${esc(p.mode)}</span><b>${money(a ? a.montant : p.montant)}</b></li>`;
       }).join('')}</ul>` : ''}
-
-    ${o.note ? `<h4 style="margin:16px 0 8px">Note</h4><p class="muted" style="margin:0">${esc(o.note)}</p>` : ''}
   `, `<button class="btn ghost" data-close>Fermer</button>
       <button class="btn" id="dlgDelivery">🚚 Livraison</button>
       <button class="btn" id="dlgPrint">🖨 Imprimer</button>
@@ -1781,20 +1963,19 @@ function payOrderModal(o) {
   const t = orderTotals(o);
   const paid = orderPaid(o.id);
   const reste = t.net - paid;
-
   openModal(`Encaissement — ${esc(o.num)}`, `
     <div class="totbox" style="margin-top:0;margin-bottom:14px">
       <div class="totrow"><span>Total net</span><b>${money(t.net)}</b></div>
       <div class="totrow"><span>Déjà versé</span><b style="color:var(--ok)">${money(paid)}</b></div>
-      <div class="totrow big"><span>Reste à payer</span><b>${money(reste)}</b></div>
+      <div class="totrow big"><span>Reste</span><b>${money(reste)}</b></div>
     </div>
     <div class="form-grid">
-      <div class="field"><label>Montant à encaisser</label><input type="number" id="pay-m" step="0.01" value="${reste > 0 ? reste.toFixed(2) : ''}"></div>
+      <div class="field"><label>Montant</label><input type="number" id="pay-m" step="0.01" value="${reste > 0 ? reste.toFixed(2) : ''}"></div>
       <div class="field"><label>Date</label><input type="date" id="pay-d" value="${todayISO()}"></div>
-      <div class="field"><label>Mode de paiement</label>
+      <div class="field"><label>Mode</label>
         <select id="pay-mode"><option>Espèces</option><option>Chèque</option><option>Virement</option><option>Traite</option><option>Autre</option></select>
       </div>
-      <div class="field"><label>Note</label><input id="pay-note" placeholder="Référence, remarque..."></div>
+      <div class="field"><label>Note</label><input id="pay-note"></div>
     </div>
   `, `<button class="btn ghost" data-close>Annuler</button><button class="btn ok" id="pay-save">✅ Valider</button>`);
 
@@ -1807,12 +1988,12 @@ function payOrderModal(o) {
       allocations: [{ orderId: o.id, montant: m }]
     });
     save(); closeModal(); render();
-    toast('Encaissement de ' + money(m) + ' enregistré');
+    toast('Encaissement ' + money(m));
   };
 }
 
 /* ========================================================================
-   4. BONS D'ACHAT — Simplifié : article + quantité uniquement
+   4. BONS D'ACHAT — SANS référence
    ======================================================================== */
 let purchaseDraft = null;
 function newPurchaseDraft() {
@@ -1828,21 +2009,19 @@ function viewPurchases() {
   if (q) rows = rows.filter(o => (o.num + ' ' + (o.fournisseur || '')).toLowerCase().includes(q));
   if (ui.purchases.dlv === 'delivered') rows = rows.filter(o => o.livre);
   if (ui.purchases.dlv === 'pending') rows = rows.filter(o => !o.livre);
-
   rows = applySort(rows, 'purchases', {
     num: o => o.num, date: o => o.date, fournisseur: o => o.fournisseur,
     livre: o => o.livre ? 1 : 0
   });
-
   const nbPending = state.orders.filter(o => o.type === 'achat' && !o.livre).length;
 
   return `
   <div class="split">
     <section class="card">
       <div class="toolbar">
-        <div class="search"><input data-search="purchases" value="${esc(ui.purchases.q)}" placeholder="Rechercher un bon d'achat..."></div>
+        <div class="search"><input data-search="purchases" value="${esc(ui.purchases.q)}" placeholder="Rechercher..."></div>
         <select data-filter="purchases.dlv">
-          <option value="all" ${ui.purchases.dlv === 'all' ? 'selected' : ''}>Toutes livraisons</option>
+          <option value="all" ${ui.purchases.dlv === 'all' ? 'selected' : ''}>Tous</option>
           <option value="delivered" ${ui.purchases.dlv === 'delivered' ? 'selected' : ''}>✅ Reçus</option>
           <option value="pending" ${ui.purchases.dlv === 'pending' ? 'selected' : ''}>⏳ En attente (${nbPending})</option>
         </select>
@@ -1863,7 +2042,7 @@ function viewPurchases() {
           <td>${o.lignes.length}</td>
           <td style="white-space:nowrap">
             <button class="icon-btn" title="Imprimer" data-pprint="${o.id}">🖨</button>
-            <button class="icon-btn" title="État livraison" data-pdlv="${o.id}">🚚</button>
+            <button class="icon-btn" title="Livraison" data-pdlv="${o.id}">🚚</button>
             <button class="icon-btn danger" title="Supprimer" data-delpur="${o.id}">🗑</button>
           </td>
         </tr>`).join('') : `<tr><td colspan="6" class="empty">Aucun bon d'achat</td></tr>`}</tbody>
@@ -1875,9 +2054,8 @@ function viewPurchases() {
       <div class="form-grid" style="grid-template-columns:1fr">
         <div class="field ac-wrap">
           <label>Fournisseur</label>
-          <input id="pur-four" value="${esc(d.fournisseur)}" autocomplete="off" placeholder="Rechercher ou créer un fournisseur...">
+          <input id="pur-four" value="${esc(d.fournisseur)}" autocomplete="off" placeholder="Rechercher ou créer...">
           <div class="ac-list" id="pur-four-ac"></div>
-          <div class="hint">💡 Tapez pour rechercher. Une option « + Créer » apparaît si le nom est nouveau.</div>
         </div>
         <div class="field"><label>Date</label><input type="date" id="pur-date" value="${d.date}"></div>
         <div class="field ac-wrap">
@@ -1887,20 +2065,17 @@ function viewPurchases() {
         </div>
         <div class="field">
           <label>Livraison</label>
-          <label class="switch"><input type="checkbox" id="pur-livre" ${d.livre ? 'checked' : ''}><span></span> Marchandise reçue (ajoute au stock)</label>
-          <div class="hint">Si décoché, le stock ne sera pas incrémenté à l'enregistrement.</div>
+          <label class="switch"><input type="checkbox" id="pur-livre" ${d.livre ? 'checked' : ''}><span></span> Marchandise reçue</label>
         </div>
         <div class="field"><label>Note</label><textarea id="pur-note">${esc(d.note)}</textarea></div>
       </div>
-
       <div class="tbl-wrap" style="margin-top:12px"><table>
         <thead><tr><th>Article</th><th class="num" style="width:120px">Qté</th><th style="width:40px"></th></tr></thead>
         <tbody id="purLines">${purchaseLinesHTML(d)}</tbody>
       </table></div>
-
       <div style="display:flex;gap:9px;margin-top:12px;align-items:center;justify-content:space-between">
         <span class="badge info">${d.lignes.length} article(s)</span>
-        <button class="btn primary" id="pur-save">💾 Enregistrer le bon d'achat</button>
+        <button class="btn primary" id="pur-save">💾 Enregistrer</button>
       </div>
     </section>
   </div>`;
@@ -1910,8 +2085,9 @@ function purchaseLinesHTML(d) {
   if (!d.lignes.length) return `<tr><td colspan="3" class="empty">Aucun article</td></tr>`;
   return d.lignes.map((l, i) => {
     const p = state.products.find(x => x.id === l.productId) || {};
+    // ⚠️ Pas de référence dans les bons d'achat
     return `<tr>
-      <td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>Réf. ${esc(p.ref || '')}</small></div></div></td>
+      <td><div class="prod-cell"><img src="${p.image || ''}"><div><b>${esc(l.nom)}</b><small>Stock actuel : ${p.stock}</small></div></div></td>
       <td class="num">${qtyStepperHTML(l.qte, `data-pidx="${i}"`)}</td>
       <td><button class="icon-btn danger" data-pdel="${i}">✕</button></td>
     </tr>`;
@@ -1927,14 +2103,10 @@ function bindPurchases() {
       const list = (state.suppliers || [])
         .filter(s => (s.nom || '').toLowerCase().includes(q))
         .slice(0, 8)
-        .map(s => ({
-          s,
-          html: `<span style="font-size:16px">🏭</span>
-                 <div><b>${esc(s.nom)}</b><small>${esc(s.tel || '')}${s.adresse ? ' · ' + esc(s.adresse) : ''}</small></div>`
-        }));
+        .map(s => ({ s, html: `<span style="font-size:16px">🏭</span><div><b>${esc(s.nom)}</b><small>${esc(s.tel || '')}</small></div>` }));
       const nom = fInput.value.trim();
       if (nom && !(state.suppliers || []).some(s => s.nom.toLowerCase() === nom.toLowerCase())) {
-        list.push({ create: nom, cls: 'create', html: `＋ Créer le fournisseur « ${esc(nom)} »` });
+        list.push({ create: nom, cls: 'create', html: `＋ Créer « ${esc(nom)} »` });
       }
       return list;
     },
@@ -1943,14 +2115,9 @@ function bindPurchases() {
         const nom = it.create;
         state.suppliers = state.suppliers || [];
         state.suppliers.push({ id: uid(), nom, tel: '', email: '', adresse: '' });
-        save();
-        fInput.value = nom;
-        d.fournisseur = nom;
-        toast('Fournisseur « ' + nom + ' » créé');
-      } else {
-        fInput.value = it.s.nom;
-        d.fournisseur = it.s.nom;
-      }
+        save(); fInput.value = nom; d.fournisseur = nom;
+        toast('Fournisseur créé');
+      } else { fInput.value = it.s.nom; d.fournisseur = it.s.nom; }
     });
 
   fInput.addEventListener('input', () => { d.fournisseur = fInput.value; });
@@ -1958,7 +2125,11 @@ function bindPurchases() {
   const pInput = $('#pur-prod'), pList = $('#pur-list');
   setupAutocomplete(pInput, pList,
     q => state.products.filter(p => (p.nom + ' ' + p.ref).toLowerCase().includes(q)).slice(0, 8)
-      .map(p => ({ p, html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>Réf. ${esc(p.ref)} · stock ${p.stock}</small></div>` })),
+      .map(p => ({
+        p,
+        // ⚠️ Pas de référence dans le dropdown du bon d'achat
+        html: `<img src="${p.image}"><div><b>${esc(p.nom)}</b><small>Stock : ${p.stock}</small></div>`
+      })),
     it => {
       const ex = d.lignes.find(l => l.productId === it.p.id);
       if (ex) ex.qte++; else d.lignes.push({ productId: it.p.id, nom: it.p.nom, qte: 1 });
@@ -1972,7 +2143,6 @@ function bindPurchases() {
   $('#pur-livre').onchange = e => { d.livre = e.target.checked; };
 
   const purLines = $('#purLines');
-
   purLines.addEventListener('click', e => {
     const del = e.target.closest('[data-pdel]');
     if (del) { d.lignes.splice(+del.dataset.pdel, 1); render(); return; }
@@ -1982,16 +2152,14 @@ function bindPurchases() {
       const stepper = (plus || minus).parentElement;
       const input = stepper.querySelector('input.qty');
       const i = +input.dataset.pidx;
-      const step = plus ? 1 : -1;
       const current = +d.lignes[i].qte || 1;
-      const next = Math.max(1, current + step);
+      const next = Math.max(1, current + (plus ? 1 : -1));
       d.lignes[i].qte = next;
       input.value = next;
       $('#purLines').innerHTML = purchaseLinesHTML(d);
       render();
     }
   });
-
   purLines.addEventListener('input', e => {
     if (!e.target.classList.contains('qty')) return;
     const i = +e.target.dataset.pidx;
@@ -2000,34 +2168,28 @@ function bindPurchases() {
     if (e.target.value === '' || e.target.value === '0') return;
     d.lignes[i].qte = v;
   });
-
   purLines.addEventListener('blur', e => {
     if (!e.target.classList.contains('qty')) return;
     const i = +e.target.dataset.pidx;
     let v = parseInt(e.target.value, 10);
     if (isNaN(v) || v < 1) v = 1;
-    d.lignes[i].qte = v;
-    e.target.value = v;
+    d.lignes[i].qte = v; e.target.value = v;
     $('#purLines').innerHTML = purchaseLinesHTML(d);
     render();
   }, true);
-
   purLines.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.classList.contains('qty')) { e.preventDefault(); e.target.blur(); }
   });
 
   $('#pur-save').onclick = () => {
-    if (!d.lignes.length) return toast('Ajoutez au moins un article', 'err');
+    if (!d.lignes.length) return toast('Ajoutez un article', 'err');
     const nomFour = (fInput.value || '').trim();
     if (!nomFour) return toast('Indiquez le fournisseur', 'err');
     d.fournisseur = nomFour;
-
     state.suppliers = state.suppliers || [];
     if (!state.suppliers.some(s => s.nom.toLowerCase() === nomFour.toLowerCase())) {
       state.suppliers.push({ id: uid(), nom: nomFour, tel: '', email: '', adresse: '' });
     }
-
-    // Lignes d'achat : uniquement article + quantité (pas de prix)
     const o = {
       id: uid(), type: 'achat', num: nextNum('achat'), date: d.date,
       fournisseur: nomFour, note: d.note,
@@ -2043,7 +2205,7 @@ function bindPurchases() {
     }
     save();
     purchaseDraft = null;
-    toast('Bon d\'achat ' + o.num + ' enregistré' + (o.livre ? ', stock mis à jour' : ' (en attente de réception)'));
+    toast('Bon d\'achat ' + o.num + ' enregistré');
     render();
   };
 
@@ -2053,7 +2215,7 @@ function bindPurchases() {
     if (o) deliveryModal(o);
   });
   $$('[data-delpur]').forEach(b => b.onclick = () => {
-    if (!confirm('Supprimer ce bon d\'achat ?')) return;
+    if (!confirm('Supprimer ce bon ?')) return;
     const o = state.orders.find(x => x.id === b.dataset.delpur);
     if (o.livre) {
       o.lignes.forEach(l => {
@@ -2062,7 +2224,7 @@ function bindPurchases() {
       });
     }
     state.orders = state.orders.filter(x => x.id !== o.id);
-    save(); render(); toast('Bon d\'achat supprimé', 'warn');
+    save(); render(); toast('Bon supprimé', 'warn');
   });
 }
 
@@ -2075,34 +2237,30 @@ function viewStock() {
   const q = ui.stock.q.toLowerCase();
   if (q) rows = rows.filter(p => (p.nom + ' ' + p.ref + ' ' + p.cat).toLowerCase().includes(q));
   if (ui.stock.cat !== 'all') rows = rows.filter(p => p.cat === ui.stock.cat);
-
   rows = applySort(rows, 'stock', {
     nom: p => p.nom, ref: p => (parseInt(p.ref, 10) || 0), cat: p => p.cat,
     prixAchat: p => p.prixAchat, prixVente: p => p.prixVente,
     stock: p => p.stock, valeur: p => p.stock * p.prixAchat
   });
-
   const valTotale = state.products.reduce((s, p) => s + p.stock * p.prixAchat, 0);
   const nbNegatifs = state.products.filter(p => p.stock < 0).length;
 
   return `
   <section class="card">
     <div class="toolbar">
-      <div class="search"><input data-search="stock" value="${esc(ui.stock.q)}" placeholder="Rechercher un article, une référence..."></div>
+      <div class="search"><input data-search="stock" value="${esc(ui.stock.q)}" placeholder="Rechercher..."></div>
       <select data-filter="stock.cat">
-        <option value="all">Toutes les catégories</option>
+        <option value="all">Toutes catégories</option>
         ${cats.map(c => `<option ${ui.stock.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
       </select>
-      <span class="badge info">Valeur stock : ${money(valTotale)}</span>
-      ${nbNegatifs ? `<span class="badge danger">⛔ ${nbNegatifs} article(s) en stock négatif</span>` : ''}
-      <button class="btn" id="btnExportExcel" title="Exporter tout le stock en .xlsx (avec photos)">⬇️ Exporter Excel</button>
-      <label class="btn" style="margin:0" title="Importer un fichier .xlsx (avec photos)">
-        ⬆️ Importer Excel
-        <input type="file" id="btnImportExcel" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="display:none">
+      <span class="badge info">Valeur : ${money(valTotale)}</span>
+      ${nbNegatifs ? `<span class="badge danger">⛔ ${nbNegatifs} négatif(s)</span>` : ''}
+      <button class="btn" id="btnExportExcel">⬇️ Exporter Excel</button>
+      <label class="btn" style="margin:0">⬆️ Importer Excel
+        <input type="file" id="btnImportExcel" accept=".xlsx,.xls" style="display:none">
       </label>
       <button class="btn primary" id="btnNewProd">＋ Nouvel article</button>
     </div>
-
     <div class="tbl-wrap"><table>
       <thead><tr>
         ${tableHeader([
@@ -2115,8 +2273,8 @@ function viewStock() {
       <tbody>${rows.length ? rows.map(p => {
         const alerte = p.stock <= p.stockMin;
         return `<tr>
-          <td><div class="prod-cell" data-proddetail="${p.id}" title="Voir le détail">
-            <img src="${p.image}"><div><b>${esc(p.nom)}</b><small>${esc(p.desc || 'Cliquer pour le détail')}</small></div>
+          <td><div class="prod-cell" data-proddetail="${p.id}">
+            <img src="${p.image}"><div><b>${esc(p.nom)}</b><small>${esc(p.desc || '')}</small></div>
           </div></td>
           <td><span class="badge info">#${esc(p.ref)}</span></td>
           <td><span class="badge muted">${esc(p.cat)}</span></td>
@@ -2126,16 +2284,13 @@ function viewStock() {
           <td class="num">${money(p.stock * p.prixAchat)}</td>
           <td>${p.stock < 0
             ? '<span class="badge danger">⛔ Négatif</span>'
-            : p.stock === 0
-              ? '<span class="badge danger">Rupture</span>'
-              : alerte
-                ? '<span class="badge warn">Bas</span>'
-                : '<span class="badge ok">OK</span>'}</td>
+            : p.stock === 0 ? '<span class="badge danger">Rupture</span>'
+            : alerte ? '<span class="badge warn">Bas</span>' : '<span class="badge ok">OK</span>'}</td>
           <td style="white-space:nowrap">
-            <button class="icon-btn" title="Voir détail" data-proddetail="${p.id}">👁</button>
-            <button class="icon-btn" title="Modifier" data-edit="${p.id}">✏️</button>
-            <button class="icon-btn" title="Entrée de stock" data-restock="${p.id}">📥</button>
-            <button class="icon-btn danger" title="Supprimer" data-delprod="${p.id}">🗑</button>
+            <button class="icon-btn" data-proddetail="${p.id}">👁</button>
+            <button class="icon-btn" data-edit="${p.id}">✏️</button>
+            <button class="icon-btn" data-restock="${p.id}">📥</button>
+            <button class="icon-btn danger" data-delprod="${p.id}">🗑</button>
           </td>
         </tr>`;
       }).join('') : `<tr><td colspan="9" class="empty">Aucun article</td></tr>`}</tbody>
@@ -2153,7 +2308,6 @@ function bindStock() {
     if (f) importStockXlsx(f);
     e.target.value = '';
   };
-
   $$('[data-edit]').forEach(b => b.onclick = e => { e.stopPropagation(); productModal(b.dataset.edit); });
   $$('[data-proddetail]').forEach(b => b.onclick = e => {
     const id = b.dataset.proddetail;
@@ -2162,18 +2316,18 @@ function bindStock() {
   });
   $$('[data-delprod]').forEach(b => b.onclick = e => {
     e.stopPropagation();
-    if (!confirm('Supprimer cet article ?')) return;
+    if (!confirm('Supprimer ?')) return;
     state.products = state.products.filter(p => p.id !== b.dataset.delprod);
-    save(); render(); toast('Article supprimé', 'warn');
+    save(); render(); toast('Supprimé', 'warn');
   });
   $$('[data-restock]').forEach(b => b.onclick = e => {
     e.stopPropagation();
     const p = state.products.find(x => x.id === b.dataset.restock);
-    const qte = prompt(`Quantité à ajouter au stock de « ${p.nom} » (stock actuel : ${p.stock}) :`, '10');
+    const qte = prompt(`Quantité (stock actuel : ${p.stock}) :`, '10');
     if (qte === null) return;
     const n = parseInt(qte, 10);
-    if (isNaN(n) || n <= 0) return toast('Quantité invalide', 'err');
-    p.stock += n; save(); render(); toast(`+${n} unités ajoutées à « ${p.nom} »`);
+    if (isNaN(n) || n <= 0) return toast('Invalide', 'err');
+    p.stock += n; save(); render(); toast(`+${n}`);
   });
 }
 
@@ -2190,40 +2344,36 @@ function productDetailModal(id) {
 
   openModal(`Fiche article — Réf. #${esc(p.ref)}`, `
     <div class="prod-detail">
-      <img src="${p.image}" alt="${esc(p.nom)}" class="thumb-hero">
+      <img src="${p.image}" class="thumb-hero">
       <div class="prod-detail-info">
         <h2 style="font-size:17px;margin:0">${esc(p.nom)}</h2>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
           <span class="badge info">Réf. #${esc(p.ref)}</span>
           <span class="badge muted">${esc(p.cat)}</span>
-          ${p.stock < 0 ? '<span class="badge danger">⛔ Stock négatif</span>'
+          ${p.stock < 0 ? '<span class="badge danger">⛔ Négatif</span>'
             : p.stock === 0 ? '<span class="badge danger">Rupture</span>'
-            : alerte ? '<span class="badge warn">Stock bas</span>' : '<span class="badge ok">En stock</span>'}
+            : alerte ? '<span class="badge warn">Bas</span>' : '<span class="badge ok">OK</span>'}
         </div>
-        ${p.desc ? `<p class="muted" style="margin:0;font-size:12.5px">${esc(p.desc)}</p>` : ''}
-        <div class="detail-row"><span>Prix d'achat</span><b>${money(p.prixAchat)}</b></div>
-        <div class="detail-row"><span>Prix de vente</span><b>${money(p.prixVente)}</b></div>
-        <div class="detail-row"><span>Marge unitaire</span><b style="color:var(--ok)">${money(margeUnit)} (${margePct.toFixed(1)}%)</b></div>
-        <div class="detail-row"><span>Stock actuel</span><b class="${p.stock < 0 ? 'stock-neg' : ''}">${p.stock} unité(s)</b></div>
-        ${p.stock < 0 ? `<div class="detail-row" style="background:rgba(239,68,68,.1)"><span style="color:var(--danger)">⚠ Manque à combler</span><b style="color:var(--danger)">${Math.abs(p.stock)} unité(s)</b></div>` : ''}
-        <div class="detail-row"><span>Seuil d'alerte</span><b>${p.stockMin}</b></div>
-        <div class="detail-row"><span>Valeur en stock</span><b>${money(p.stock * p.prixAchat)}</b></div>
-        <div class="detail-row"><span>Qté vendue (total)</span><b>${qteVendue}</b></div>
-        <div class="detail-row"><span>CA généré (total)</span><b>${money(caArticle)}</b></div>
+        <div class="detail-row"><span>Prix achat</span><b>${money(p.prixAchat)}</b></div>
+        <div class="detail-row"><span>Prix vente</span><b>${money(p.prixVente)}</b></div>
+        <div class="detail-row"><span>Marge</span><b style="color:var(--ok)">${money(margeUnit)} (${margePct.toFixed(1)}%)</b></div>
+        <div class="detail-row"><span>Stock</span><b class="${p.stock < 0 ? 'stock-neg' : ''}">${p.stock}</b></div>
+        <div class="detail-row"><span>Qté vendue</span><b>${qteVendue}</b></div>
+        <div class="detail-row"><span>CA</span><b>${money(caArticle)}</b></div>
       </div>
     </div>
   `, `<button class="btn ghost" data-close>Fermer</button>
-      <button class="btn" id="dRestock">📥 Entrée de stock</button>
+      <button class="btn" id="dRestock">📥 Entrée stock</button>
       <button class="btn primary" id="dEdit">✏️ Modifier</button>`);
 
   $('#dEdit').onclick = () => { closeModal(); setTimeout(() => productModal(p.id), 180); };
   $('#dRestock').onclick = () => {
-    const qte = prompt(`Quantité à ajouter au stock de « ${p.nom} » (stock actuel : ${p.stock}) :`, '10');
+    const qte = prompt(`Quantité :`, '10');
     if (qte === null) return;
     const n = parseInt(qte, 10);
-    if (isNaN(n) || n <= 0) return toast('Quantité invalide', 'err');
+    if (isNaN(n) || n <= 0) return toast('Invalide', 'err');
     p.stock += n; save(); closeModal(); render();
-    toast(`+${n} unités ajoutées à « ${p.nom} »`);
+    toast(`+${n}`);
   };
 }
 
@@ -2234,34 +2384,33 @@ function productModal(id) {
     : { id: null, ref: nextRefNumber(), nom: '', cat: '', prixAchat: 0, prixVente: 0, stock: 0, stockMin: 0, image: placeholder('?', 210), desc: '' };
   let img = p.image;
 
-  openModal(id ? 'Modifier l\'article' : 'Nouvel article', `
+  openModal(id ? 'Modifier' : 'Nouvel article', `
     <div class="form-grid">
       <div class="field ac-wrap col-span">
-        <label>Nom de l'article</label>
-        <input id="p-nom" value="${esc(p.nom)}" autocomplete="off" placeholder="Saisir ou rechercher un article existant...">
+        <label>Nom</label>
+        <input id="p-nom" value="${esc(p.nom)}" autocomplete="off" placeholder="Nom...">
         <div class="ac-list" id="p-nom-ac"></div>
-        <div class="hint">💡 Tapez pour rechercher. Choisir un article existant pré-remplit les autres champs.</div>
       </div>
       <div class="field">
         <label>Référence (auto)</label>
         <input id="p-ref" value="${esc(p.ref)}" ${isNew ? 'readonly' : ''} style="${isNew ? 'background:var(--panel2);font-weight:800;color:var(--accent)' : ''}">
-        <div class="hint">${isNew ? '🔢 Numéro attribué automatiquement — incrémenté à chaque nouvel article.' : 'La référence est générée automatiquement.'}</div>
+        <div class="hint">${isNew ? '🔢 Attribué auto' : 'Non modifiable'}</div>
       </div>
       <div class="field ac-wrap">
         <label>Catégorie</label>
-        <input id="p-cat" value="${esc(p.cat)}" autocomplete="off" placeholder="Choisir ou créer une catégorie...">
+        <input id="p-cat" value="${esc(p.cat)}" autocomplete="off" placeholder="Choisir...">
         <div class="ac-list" id="p-cat-ac"></div>
       </div>
-      <div class="field"><label>Prix d'achat</label><input type="number" id="p-pa" value="${p.prixAchat}"></div>
-      <div class="field"><label>Prix de vente</label><input type="number" id="p-pv" value="${p.prixVente}"></div>
-      <div class="field"><label>Quantité en stock</label><input type="number" id="p-st" value="${p.stock}"><div class="hint">Le stock peut être négatif pour indiquer un manque.</div></div>
-      <div class="field"><label>Seuil d'alerte</label><input type="number" id="p-sm" value="${p.stockMin}"></div>
-      <div class="field col-span"><label>Photo de l'article</label>
+      <div class="field"><label>Prix achat</label><input type="number" id="p-pa" value="${p.prixAchat}"></div>
+      <div class="field"><label>Prix vente</label><input type="number" id="p-pv" value="${p.prixVente}"></div>
+      <div class="field"><label>Stock</label><input type="number" id="p-st" value="${p.stock}"></div>
+      <div class="field"><label>Seuil alerte</label><input type="number" id="p-sm" value="${p.stockMin}"></div>
+      <div class="field col-span"><label>Photo</label>
         <div class="img-row">
           <img id="p-prev" src="${img}" class="thumb-lg">
           <div style="flex:1">
             <input type="file" id="p-file" accept="image/*">
-            <input id="p-url" placeholder="ou collez une URL d'image" style="margin-top:7px;width:100%;padding:9px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
+            <input id="p-url" placeholder="URL d'image" style="margin-top:7px;width:100%;padding:9px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
           </div>
         </div>
       </div>
@@ -2276,10 +2425,7 @@ function productModal(id) {
       .filter(x => (x.nom + ' ' + x.ref).toLowerCase().includes(q))
       .slice(0, 8)
       .map(x => ({
-        x,
-        html: `<img src="${x.image}">
-               <div><b>${esc(x.nom)}</b><small>Réf. #${esc(x.ref)} · ${esc(x.cat)} · stock ${x.stock}</small></div>
-               <span class="price">${money(x.prixVente)}</span>`
+        x, html: `<img src="${x.image}"><div><b>${esc(x.nom)}</b><small>Réf. #${esc(x.ref)} · stock ${x.stock}</small></div>`
       })),
     it => {
       const x = it.x;
@@ -2292,31 +2438,24 @@ function productModal(id) {
       $('#p-desc').value = x.desc || '';
       img = x.image;
       $('#p-prev').src = img;
-      toast('Champs pré-remplis depuis « ' + x.nom + ' » (référence auto conservée)');
+      toast('Pré-rempli');
     });
 
   const catInput = $('#p-cat'), catList = $('#p-cat-ac');
   setupAutocomplete(catInput, catList,
     q => {
-      const list = allCategories()
-        .filter(c => c.toLowerCase().includes(q))
-        .slice(0, 8)
-        .map(c => ({ c, html: `<span style="font-size:15px">🏷️</span><div><b>${esc(c)}</b><small>Catégorie existante</small></div>` }));
-      list.push({ create: q, cls: 'create', html: `＋ Créer la catégorie « ${esc(catInput.value.trim())} »` });
+      const list = allCategories().filter(c => c.toLowerCase().includes(q)).slice(0, 8)
+        .map(c => ({ c, html: `<span>🏷️</span><div><b>${esc(c)}</b></div>` }));
+      list.push({ create: q, cls: 'create', html: `＋ Créer « ${esc(catInput.value.trim())} »` });
       return list;
     },
     it => {
-      if (it.create) {
-        catInput.value = catInput.value.trim();
-        toast('Nouvelle catégorie : « ' + catInput.value + ' »');
-      } else {
-        catInput.value = it.c;
-      }
+      if (it.create) catInput.value = catInput.value.trim();
+      else catInput.value = it.c;
     });
 
   $('#p-file').onchange = e => {
-    const f = e.target.files[0];
-    if (!f) return;
+    const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
     r.onload = ev => { img = ev.target.result; $('#p-prev').src = img; };
     r.readAsDataURL(f);
@@ -2327,13 +2466,11 @@ function productModal(id) {
 
   $('#p-save').onclick = () => {
     const nom = $('#p-nom').value.trim();
-    if (!nom) return toast('Le nom est obligatoire', 'err');
-    // Référence auto : en création, on recalcule à la sauvegarde pour éviter les collisions
+    if (!nom) return toast('Nom obligatoire', 'err');
     let refToUse = $('#p-ref').value.trim();
     if (isNew) refToUse = nextRefNumber();
     const data = {
-      ref: refToUse,
-      nom,
+      ref: refToUse, nom,
       cat: $('#p-cat').value.trim() || 'Divers',
       prixAchat: +$('#p-pa').value || 0,
       prixVente: +$('#p-pv').value || 0,
@@ -2345,7 +2482,7 @@ function productModal(id) {
     if (id) Object.assign(p, data);
     else state.products.push({ id: uid(), ...data });
     save(); closeModal(); render();
-    toast(id ? 'Article modifié' : 'Article créé (Réf. #' + refToUse + ')');
+    toast(id ? 'Modifié' : 'Créé (Réf. #' + refToUse + ')');
   };
 }
 
@@ -2357,7 +2494,6 @@ function viewClients() {
   let rows = state.clients.slice();
   const q = ui.clients.q.toLowerCase();
   if (q) rows = rows.filter(c => (c.nom + ' ' + (c.tel || '') + ' ' + (c.adresse || '')).toLowerCase().includes(q));
-
   rows = applySort(rows, 'clients', {
     nom: c => c.nom, tel: c => c.tel || '',
     nb: c => state.orders.filter(o => o.clientId === c.id && o.type === 'vente').length,
@@ -2365,23 +2501,21 @@ function viewClients() {
     paid: c => state.payments.filter(p => p.clientId === c.id).reduce((s, p) => s + p.montant, 0),
     solde: c => clientBalance(c.id)
   });
-
   const totalCreances = state.clients.reduce((s, c) => s + Math.max(0, clientBalance(c.id)), 0);
 
   return `
   <section class="card">
     <div class="toolbar">
-      <div class="search"><input data-search="clients" value="${esc(ui.clients.q)}" placeholder="Rechercher un client, un téléphone..."></div>
-      <span class="badge danger">Créances totales : ${money(totalCreances)}</span>
+      <div class="search"><input data-search="clients" value="${esc(ui.clients.q)}" placeholder="Rechercher..."></div>
+      <span class="badge danger">Créances : ${money(totalCreances)}</span>
       <button class="btn primary" id="btnNewClient">＋ Nouveau client</button>
     </div>
-
     <div class="tbl-wrap"><table>
       <thead><tr>
         ${tableHeader([
           { key: 'nom', label: 'Client' }, { key: 'tel', label: 'Téléphone' },
-          { key: 'nb', label: 'Cmds', cls: 'num' }, { key: 'due', label: 'Total achats', cls: 'num' },
-          { key: 'paid', label: 'Total versé', cls: 'num' }, { key: 'solde', label: 'Solde dû', cls: 'num' }
+          { key: 'nb', label: 'Cmds', cls: 'num' }, { key: 'due', label: 'Achats', cls: 'num' },
+          { key: 'paid', label: 'Versé', cls: 'num' }, { key: 'solde', label: 'Solde', cls: 'num' }
         ], 'clients')}
         <th>État</th><th style="width:150px">Actions</th>
       </tr></thead>
@@ -2400,12 +2534,12 @@ function viewClients() {
           <td class="num">${money(due)}</td>
           <td class="num" style="color:var(--ok)">${money(paid)}</td>
           <td class="num"><b style="color:${solde > 0.009 ? 'var(--danger)' : 'var(--ok)'}">${money(solde)}</b></td>
-          <td>${solde > 0.009 ? '<span class="badge danger">Doit payer</span>' : '<span class="badge ok">À jour</span>'}</td>
+          <td>${solde > 0.009 ? '<span class="badge danger">Doit</span>' : '<span class="badge ok">À jour</span>'}</td>
           <td style="white-space:nowrap">
-            <button class="icon-btn" title="Modifier" data-cedit="${c.id}">✏️</button>
-            <button class="icon-btn" title="Règlement global" data-cpay="${c.id}">💰</button>
-            <button class="icon-btn" title="Historique" data-chist="${c.id}">🧾</button>
-            <button class="icon-btn danger" title="Supprimer" data-cdel="${c.id}">🗑</button>
+            <button class="icon-btn" data-cedit="${c.id}">✏️</button>
+            <button class="icon-btn" data-cpay="${c.id}">💰</button>
+            <button class="icon-btn" data-chist="${c.id}">🧾</button>
+            <button class="icon-btn danger" data-cdel="${c.id}">🗑</button>
           </td>
         </tr>`;
       }).join('') : `<tr><td colspan="9" class="empty">Aucun client</td></tr>`}</tbody>
@@ -2419,31 +2553,30 @@ function bindClients() {
   $$('[data-cpay]').forEach(b => b.onclick = () => globalPayModal(b.dataset.cpay));
   $$('[data-chist]').forEach(b => b.onclick = () => clientHistoryModal(b.dataset.chist));
   $$('[data-cdel]').forEach(b => b.onclick = () => {
-    if (!confirm('Supprimer ce client ? (ses commandes seront conservées)')) return;
+    if (!confirm('Supprimer ?')) return;
     state.clients = state.clients.filter(c => c.id !== b.dataset.cdel);
-    save(); render(); toast('Client supprimé', 'warn');
+    save(); render(); toast('Supprimé', 'warn');
   });
 }
 
 function clientModal(id) {
   const c = id ? state.clients.find(x => x.id === id) : { id: null, nom: '', tel: '', email: '', adresse: '', note: '' };
-  openModal(id ? 'Modifier le client' : 'Nouveau client', `
+  openModal(id ? 'Modifier client' : 'Nouveau client', `
     <div class="form-grid">
-      <div class="field col-span"><label>Nom / Raison sociale</label><input id="c-nom" value="${esc(c.nom)}"></div>
+      <div class="field col-span"><label>Nom</label><input id="c-nom" value="${esc(c.nom)}"></div>
       <div class="field"><label>Téléphone</label><input id="c-tel" value="${esc(c.tel)}"></div>
       <div class="field"><label>Email</label><input id="c-email" value="${esc(c.email)}"></div>
       <div class="field col-span"><label>Adresse</label><input id="c-adr" value="${esc(c.adresse)}"></div>
       <div class="field col-span"><label>Note</label><textarea id="c-note">${esc(c.note)}</textarea></div>
     </div>
   `, `<button class="btn ghost" data-close>Annuler</button><button class="btn primary" id="c-save">Enregistrer</button>`);
-
   $('#c-save').onclick = () => {
     const nom = $('#c-nom').value.trim();
-    if (!nom) return toast('Le nom est obligatoire', 'err');
+    if (!nom) return toast('Nom obligatoire', 'err');
     const data = { nom, tel: $('#c-tel').value.trim(), email: $('#c-email').value.trim(), adresse: $('#c-adr').value.trim(), note: $('#c-note').value.trim() };
     if (id) Object.assign(c, data);
     else state.clients.push({ id: uid(), ...data });
-    save(); closeModal(); render(); toast(id ? 'Client modifié' : 'Client créé');
+    save(); closeModal(); render(); toast(id ? 'Modifié' : 'Créé');
   };
 }
 
@@ -2457,29 +2590,27 @@ function globalPayModal(clientId) {
     .filter(x => x.net - x.paid > 0.009)
     .sort((a, b) => a.o.date.localeCompare(b.o.date));
 
-  openModal(`Règlement global — ${esc(c.nom)}`, `
+  openModal(`Règlement — ${esc(c.nom)}`, `
     <div class="totbox" style="margin-top:0;margin-bottom:14px">
-      <div class="totrow big"><span>Solde total dû</span><b>${money(bal)}</b></div>
+      <div class="totrow big"><span>Solde dû</span><b>${money(bal)}</b></div>
       <div class="totrow"><span>Bons impayés</span><b>${unpaid.length}</b></div>
     </div>
-
     <div class="form-grid">
-      <div class="field"><label>Montant à régler</label><input type="number" id="gp-m" step="0.01" value="${bal > 0 ? bal.toFixed(2) : ''}"></div>
+      <div class="field"><label>Montant</label><input type="number" id="gp-m" step="0.01" value="${bal > 0 ? bal.toFixed(2) : ''}"></div>
       <div class="field"><label>Date</label><input type="date" id="gp-d" value="${todayISO()}"></div>
       <div class="field"><label>Mode</label>
         <select id="gp-mode"><option>Espèces</option><option>Chèque</option><option>Virement</option><option>Traite</option><option>Autre</option></select>
       </div>
-      <div class="field"><label>Note</label><input id="gp-note" placeholder="Référence..."></div>
+      <div class="field"><label>Note</label><input id="gp-note"></div>
     </div>
-
-    <h4 style="margin:16px 0 8px">Répartition automatique (plus ancien d'abord)</h4>
+    <h4 style="margin:16px 0 8px">Répartition automatique</h4>
     <div id="gp-preview"></div>
   `, `<button class="btn ghost" data-close>Annuler</button><button class="btn ok" id="gp-save">✅ Valider</button>`);
 
   function preview() {
     const m = +$('#gp-m').value || 0;
     const allocs = allocate(clientId, m);
-    if (!allocs.length) { $('#gp-preview').innerHTML = '<p class="muted" style="margin:0">Aucun bon à régler.</p>'; return; }
+    if (!allocs.length) { $('#gp-preview').innerHTML = '<p class="muted">Aucun bon.</p>'; return; }
     $('#gp-preview').innerHTML = `<div class="tbl-wrap"><table>
       <thead><tr><th>Bon</th><th>Date</th><th class="num">Affecté</th></tr></thead>
       <tbody>${allocs.map(a => {
@@ -2498,46 +2629,38 @@ function globalPayModal(clientId) {
     const allocs = allocate(clientId, m);
     state.payments.push({
       id: uid(), clientId, date: $('#gp-d').value || todayISO(),
-      montant: m, mode: $('#gp-mode').value,
-      note: $('#gp-note').value || 'Règlement global',
+      montant: m, mode: $('#gp-mode').value, note: $('#gp-note').value || 'Règlement global',
       allocations: allocs
     });
-    save(); closeModal(); render();
-    toast('Règlement global de ' + money(m) + ' enregistré');
+    save(); closeModal(); render(); toast('Règlement enregistré');
   };
 }
 
 function clientHistoryModal(clientId) {
   const c = state.clients.find(x => x.id === clientId);
   const paidMap = paidByOrderMap();
-  const cmds = state.orders.filter(o => o.clientId === clientId && o.type === 'vente')
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const pays = state.payments.filter(p => p.clientId === clientId)
-    .sort((a, b) => b.date.localeCompare(a.date));
-
+  const cmds = state.orders.filter(o => o.clientId === clientId && o.type === 'vente').sort((a, b) => b.date.localeCompare(a.date));
+  const pays = state.payments.filter(p => p.clientId === clientId).sort((a, b) => b.date.localeCompare(a.date));
   openModal(`Historique — ${esc(c.nom)}`, `
     <h4 style="margin-bottom:8px">Commandes (${cmds.length})</h4>
     <div class="tbl-wrap" style="margin-bottom:18px"><table>
-      <thead><tr><th>N°</th><th>Date</th><th class="num">Net</th><th class="num">Versé</th><th>Statut</th><th>Livraison</th></tr></thead>
+      <thead><tr><th>N°</th><th>Date</th><th class="num">Net</th><th class="num">Versé</th><th>Statut</th></tr></thead>
       <tbody>${cmds.length ? cmds.map(o => {
         const st = orderStatus(o, paidMap);
         return `<tr><td>${esc(o.num)}</td><td>${fmtDate(o.date)}</td>
           <td class="num">${money(orderTotals(o).net)}</td>
           <td class="num">${money(orderPaid(o.id, paidMap))}</td>
-          <td><span class="badge ${st.k}">${st.label}</span></td>
-          <td>${o.livre ? '✅ Livré' : '⏳ En attente'}</td></tr>`;
-      }).join('') : '<tr><td colspan="6" class="empty">Aucune commande</td></tr>'}</tbody>
+          <td><span class="badge ${st.k}">${st.label}</span></td></tr>`;
+      }).join('') : '<tr><td colspan="5" class="empty">Aucune</td></tr>'}</tbody>
     </table></div>
-
     <h4 style="margin-bottom:8px">Versements (${pays.length})</h4>
     <div class="tbl-wrap"><table>
       <thead><tr><th>Date</th><th>Mode</th><th>Note</th><th class="num">Montant</th></tr></thead>
       <tbody>${pays.length ? pays.map(p => `<tr><td>${fmtDate(p.date)}</td><td>${esc(p.mode)}</td>
         <td>${esc(p.note || '')}</td><td class="num"><b>${money(p.montant)}</b></td></tr>`).join('')
-        : '<tr><td colspan="4" class="empty">Aucun versement</td></tr>'}</tbody>
+        : '<tr><td colspan="4" class="empty">Aucun</td></tr>'}</tbody>
     </table></div>
-  `, `<button class="btn ghost" data-close>Fermer</button>
-      <button class="btn primary" id="hPay">💰 Règlement global</button>`);
+  `, `<button class="btn ghost" data-close>Fermer</button><button class="btn primary" id="hPay">💰 Règlement</button>`);
   $('#hPay').onclick = () => { closeModal(); setTimeout(() => globalPayModal(clientId), 200); };
 }
 
@@ -2551,17 +2674,14 @@ function viewPayments() {
   rows = applySort(rows, 'payments', {
     date: p => p.date, client: p => clientName(p.clientId), montant: p => p.montant, mode: p => p.mode
   });
-
   const total = rows.reduce((s, p) => s + p.montant, 0);
-
   return `
   <section class="card">
     <div class="toolbar">
-      <div class="search"><input data-search="payments" value="${esc(ui.payments.q)}" placeholder="Rechercher un versement..."></div>
-      <span class="badge ok">Total affiché : ${money(total)}</span>
+      <div class="search"><input data-search="payments" value="${esc(ui.payments.q)}" placeholder="Rechercher..."></div>
+      <span class="badge ok">Total : ${money(total)}</span>
       <button class="btn primary" id="btnNewPay">＋ Nouveau versement</button>
     </div>
-
     <div class="tbl-wrap"><table>
       <thead><tr>${tableHeader([
         { key: 'date', label: 'Date' }, { key: 'client', label: 'Client' },
@@ -2586,9 +2706,9 @@ function viewPayments() {
 function bindPayments() {
   $('#btnNewPay').onclick = () => newPaymentModal();
   $$('[data-delpay]').forEach(b => b.onclick = () => {
-    if (!confirm('Supprimer ce versement ?')) return;
+    if (!confirm('Supprimer ?')) return;
     state.payments = state.payments.filter(p => p.id !== b.dataset.delpay);
-    save(); render(); toast('Versement supprimé', 'warn');
+    save(); render(); toast('Supprimé', 'warn');
   });
 }
 
@@ -2598,7 +2718,7 @@ function newPaymentModal() {
       <div class="field col-span">
         <label>Client</label>
         <div class="ac-wrap">
-          <input id="np-client" placeholder="Rechercher un client..." autocomplete="off">
+          <input id="np-client" placeholder="Rechercher..." autocomplete="off">
           <div class="ac-list" id="np-list"></div>
         </div>
         <div class="hint" id="np-info"></div>
@@ -2610,7 +2730,7 @@ function newPaymentModal() {
       </div>
       <div class="field"><label>Note</label><input id="np-note"></div>
     </div>
-    <label class="switch" style="margin-top:10px"><input type="checkbox" id="np-fifo" checked><span></span> Répartition automatique sur les bons impayés</label>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="np-fifo" checked><span></span> Répartition auto</label>
   `, `<button class="btn ghost" data-close>Annuler</button><button class="btn ok" id="np-save">✅ Enregistrer</button>`);
 
   let selected = null;
@@ -2634,7 +2754,7 @@ function newPaymentModal() {
       id: uid(), clientId: selected.id, date: $('#np-d').value || todayISO(),
       montant: m, mode: $('#np-mode').value, note: $('#np-note').value, allocations: allocs
     });
-    save(); closeModal(); render(); toast('Versement de ' + money(m) + ' enregistré');
+    save(); closeModal(); render(); toast('Enregistré');
   };
 }
 
@@ -2647,10 +2767,8 @@ function viewReports() {
   const ventes = state.orders.filter(o => o.type === 'vente' && inRange(o.date));
   const achats = state.orders.filter(o => o.type === 'achat' && inRange(o.date));
   const paies = state.payments.filter(p => inRange(p.date));
-
   const ca = ventes.reduce((s, o) => s + orderTotals(o).net, 0);
   const encaisse = paies.reduce((s, p) => s + p.montant, 0);
-
   let marge = 0;
   ventes.forEach(o => o.lignes.forEach(l => {
     const p = state.products.find(x => x.id === l.productId);
@@ -2687,52 +2805,48 @@ function viewReports() {
       </div>
       <button class="btn" id="rAll">Tout</button>
       <button class="btn" id="rMonth">Ce mois</button>
-      <button class="btn primary" id="rExport">⬇️ Exporter CSV</button>
+      <button class="btn primary" id="rExport">⬇️ CSV</button>
     </div>
-
     <div class="grid g4">
-      <div class="kpi"><div class="lbl">Chiffre d'affaires</div><div class="val">${money(ca)}</div><div class="sub">${ventes.length} commandes</div></div>
+      <div class="kpi"><div class="lbl">CA</div><div class="val">${money(ca)}</div><div class="sub">${ventes.length} commandes</div></div>
       <div class="kpi ok"><div class="lbl">Encaissé</div><div class="val">${money(encaisse)}</div><div class="sub">${paies.length} versements</div></div>
-      <div class="kpi warn"><div class="lbl">Marge estimée</div><div class="val">${money(marge)}</div><div class="sub">${ca ? ((marge / ca) * 100).toFixed(1) : 0}% du CA</div></div>
-      <div class="kpi"><div class="lbl">Bons d'achat</div><div class="val">${achats.length}</div><div class="sub">(quantités uniquement)</div></div>
+      <div class="kpi warn"><div class="lbl">Marge</div><div class="val">${money(marge)}</div><div class="sub">${ca ? ((marge / ca) * 100).toFixed(1) : 0}%</div></div>
+      <div class="kpi"><div class="lbl">Bons d'achat</div><div class="val">${achats.length}</div><div class="sub">quantités uniquement</div></div>
     </div>
   </section>
-
   <div class="split">
     <div class="grid" style="gap:16px">
       <section class="card">
         <h2><span class="dot"></span>Meilleures ventes</h2>
         <div class="tbl-wrap"><table>
-          <thead><tr><th>Article</th><th class="num">Qté vendue</th><th class="num">Chiffre d'affaires</th></tr></thead>
+          <thead><tr><th>Article</th><th class="num">Qté</th><th class="num">CA</th></tr></thead>
           <tbody>${topProd.length ? topProd.map(p => `<tr>
             <td><div class="prod-cell"><img src="${p.image || placeholder(p.nom)}"><div><b>${esc(p.nom)}</b></div></div></td>
             <td class="num">${p.qte}</td>
             <td class="num"><b>${money(p.ca)}</b></td>
-          </tr>`).join('') : '<tr><td colspan="3" class="empty">Aucune vente sur la période</td></tr>'}</tbody>
+          </tr>`).join('') : '<tr><td colspan="3" class="empty">Aucune</td></tr>'}</tbody>
         </table></div>
       </section>
-
       <section class="card">
-        <h2><span class="dot"></span>Performance par vendeur</h2>
+        <h2><span class="dot"></span>Performance vendeurs</h2>
         <div class="tbl-wrap"><table>
-          <thead><tr><th>Vendeur</th><th class="num">Commandes</th><th class="num">Chiffre d'affaires</th></tr></thead>
+          <thead><tr><th>Vendeur</th><th class="num">Cmds</th><th class="num">CA</th></tr></thead>
           <tbody>${Object.keys(vendeursMap).length ? Object.entries(vendeursMap).map(([k, v]) =>
             `<tr><td><b>${esc(k)}</b></td><td class="num">${v.nb}</td><td class="num"><b>${money(v.ca)}</b></td></tr>`).join('')
-            : '<tr><td colspan="3" class="empty">Aucune donnée</td></tr>'}</tbody>
+            : '<tr><td colspan="3" class="empty">Aucune</td></tr>'}</tbody>
         </table></div>
       </section>
     </div>
-
     <section class="card">
-      <h2><span class="dot"></span>Créances par client</h2>
+      <h2><span class="dot"></span>Créances</h2>
       ${creances.length ? `<div class="tbl-wrap"><table>
-        <thead><tr><th>Client</th><th class="num">Solde dû</th><th></th></tr></thead>
+        <thead><tr><th>Client</th><th class="num">Solde</th><th></th></tr></thead>
         <tbody>${creances.map(x => `<tr>
           <td><b>${esc(x.c.nom)}</b></td>
           <td class="num"><b style="color:var(--danger)">${money(x.solde)}</b></td>
           <td><button class="btn sm primary" data-route="clients">Régler</button></td>
         </tr>`).join('')}</tbody>
-      </table></div>` : '<p class="muted" style="margin:0">✅ Tous les clients sont à jour.</p>'}
+      </table></div>` : '<p class="muted">✅ Tous à jour</p>'}
     </section>
   </div>`;
 }
@@ -2747,7 +2861,7 @@ function bindReports() {
     ui.reports.to = todayISO(); render();
   };
   $('#rExport').onclick = () => {
-    const rows = [['N°', 'Date', 'Client', 'Vendeur', 'Total net', 'Versé', 'Reste', 'Livré', 'Date livraison']];
+    const rows = [['N°', 'Date', 'Client', 'Vendeur', 'Total', 'Versé', 'Reste', 'Livré', 'Date livraison']];
     const paidMap = paidByOrderMap();
     state.orders.filter(o => o.type === 'vente' && o.date >= ui.reports.from && o.date <= ui.reports.to)
       .forEach(o => {
@@ -2771,13 +2885,15 @@ function exportCSV(filename, rows) {
    ======================================================================== */
 function viewSettings() {
   const s = state.settings;
+  const cfg = getConfig();
+  const cfgText = JSON.stringify(cfg, null, 2);
   return `
   <div class="split">
     <div class="grid" style="gap:16px">
       <section class="card">
-        <h2><span class="dot"></span>Informations de l'entreprise</h2>
+        <h2><span class="dot"></span>Informations</h2>
         <div class="form-grid">
-          <div class="field col-span"><label>Nom de l'entreprise</label><input id="s-ent" value="${esc(s.entreprise)}"></div>
+          <div class="field col-span"><label>Nom</label><input id="s-ent" value="${esc(s.entreprise)}"></div>
           <div class="field"><label>Devise</label><input id="s-dev" value="${esc(s.devise)}"></div>
           <div class="field"><label>Téléphone</label><input id="s-tel" value="${esc(s.tel)}"></div>
           <div class="field col-span"><label>Adresse</label><input id="s-adr" value="${esc(s.adresse)}"></div>
@@ -2786,25 +2902,52 @@ function viewSettings() {
       </section>
 
       <section class="card">
+        <h2><span class="dot"></span>🌐 Synchronisation temps réel</h2>
+        <p class="muted" style="margin-top:0;font-size:12.5px">Statut : <b>${
+          syncStatus === 'synced' ? '✅ Connecté' :
+          syncStatus === 'error' ? '⚠️ Erreur' :
+          syncStatus === 'connecting' ? '⏳ Connexion...' :
+          syncStatus === 'syncing' ? '⏳ Synchro...' : '💾 Local'
+        }</b></p>
+        ${firebaseDb ? `<p class="muted" style="margin-top:0;font-size:12px">URL : <code>${esc(cfg.databaseURL || '')}</code></p>` : ''}
+
+        <div class="field col-span">
+          <label>Configuration Firebase (JSON)</label>
+          <textarea id="fb-config" style="min-height:160px;font-family:monospace;font-size:11px">${esc(cfgText)}</textarea>
+        </div>
+        <div style="display:flex;gap:9px;margin-top:12px;flex-wrap:wrap">
+          <button class="btn primary" id="fb-connect">🔗 Connecter</button>
+          <button class="btn" id="fb-reload">🔄 Reconnecter</button>
+          <button class="btn danger" id="fb-disconnect">❌ Déconnecter</button>
+        </div>
+
+        <div class="hint warn" style="margin-top:12px">
+          ⚠️ Si la connexion échoue, activez <b>Realtime Database</b> dans la console Firebase :
+          <a href="https://console.firebase.google.com/project/elecgest-86ee0/database" target="_blank" style="color:var(--accent)">console.firebase.google.com/project/elecgest-86ee0/database</a>
+          puis copiez l'URL affichée (ex. <code>https://elecgest-86ee0-default-rtdb.firebaseio.com</code>) et collez-la dans le champ <code>databaseURL</code> ci-dessus.
+        </div>
+      </section>
+
+      <section class="card">
         <h2><span class="dot"></span>Vendeurs</h2>
-        <ul class="list-clean" id="sellerList">
+        <ul class="list-clean">
           ${state.sellers.map(v => `<li><span>👤 ${esc(v.nom)}</span>
             <button class="icon-btn danger" data-delseller="${v.id}">✕</button></li>`).join('')}
         </ul>
         <div style="display:flex;gap:9px;margin-top:12px">
-          <input id="newSeller" placeholder="Nom du nouveau vendeur" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
+          <input id="newSeller" placeholder="Nom" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
           <button class="btn primary" id="addSeller">Ajouter</button>
         </div>
       </section>
 
       <section class="card">
         <h2><span class="dot"></span>Fournisseurs</h2>
-        <ul class="list-clean" id="supplierList">
+        <ul class="list-clean">
           ${(state.suppliers || []).length ? state.suppliers.map(v => `<li><span>🏭 ${esc(v.nom)}</span>
-            <button class="icon-btn danger" data-delsupplier="${v.id}">✕</button></li>`).join('') : '<li class="muted" style="justify-content:center">Aucun fournisseur enregistré</li>'}
+            <button class="icon-btn danger" data-delsupplier="${v.id}">✕</button></li>`).join('') : '<li class="muted" style="justify-content:center">Aucun</li>'}
         </ul>
         <div style="display:flex;gap:9px;margin-top:12px">
-          <input id="newSupplier" placeholder="Nom du fournisseur" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
+          <input id="newSupplier" placeholder="Nom" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);color:var(--text)">
           <button class="btn primary" id="addSupplier">Ajouter</button>
         </div>
       </section>
@@ -2817,14 +2960,13 @@ function viewSettings() {
       </section>
 
       <section class="card">
-        <h2><span class="dot"></span>Sauvegarde des données</h2>
-        <p class="muted" style="margin-top:0;font-size:12.5px">Les données sont stockées dans votre navigateur. Exportez régulièrement une sauvegarde.</p>
+        <h2><span class="dot"></span>Sauvegarde locale</h2>
         <div style="display:flex;flex-direction:column;gap:9px">
-          <button class="btn" id="btnExport">⬇️ Exporter les données (JSON)</button>
-          <label class="btn" style="cursor:pointer">⬆️ Importer une sauvegarde
+          <button class="btn" id="btnExport">⬇️ Exporter (JSON)</button>
+          <label class="btn" style="cursor:pointer">⬆️ Importer
             <input type="file" id="btnImport" accept="application/json" style="display:none">
           </label>
-          <button class="btn danger" id="btnReset">⚠️ Réinitialiser l'application</button>
+          <button class="btn danger" id="btnReset">⚠️ Réinitialiser</button>
         </div>
       </section>
 
@@ -2837,7 +2979,7 @@ function viewSettings() {
           <li><span>Commandes</span><b>${state.orders.filter(o => o.type === 'vente').length}</b></li>
           <li><span>Bons d'achat</span><b>${state.orders.filter(o => o.type === 'achat').length}</b></li>
           <li><span>Versements</span><b>${state.payments.length}</b></li>
-          <li><span>Prochaine référence</span><b>#${nextRefNumber()}</b></li>
+          <li><span>Prochaine réf.</span><b>#${nextRefNumber()}</b></li>
         </ul>
       </section>
     </div>
@@ -2850,31 +2992,73 @@ function bindSettings() {
     state.settings.devise = $('#s-dev').value || 'DA';
     state.settings.tel = $('#s-tel').value;
     state.settings.adresse = $('#s-adr').value;
-    save(); render(); toast('Paramètres enregistrés');
+    save(); render(); toast('Enregistré');
+  };
+
+  $('#fb-connect').onclick = async () => {
+    const txt = $('#fb-config').value.trim();
+    if (!txt) return toast('Config vide', 'err');
+    try {
+      const cfg = JSON.parse(txt);
+      if (!cfg.projectId) throw new Error('projectId manquant');
+      localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(cfg));
+      toast('Connexion...', 'ok');
+      await initSync();
+      render();
+    } catch(e) {
+      toast('Erreur : ' + e.message, 'err');
+    }
+  };
+
+  $('#fb-reload').onclick = async () => {
+    if (firebaseDb) {
+      listeners.forEach(l => { try { l.ref.off(l.event, l.cb); } catch(e){} });
+      listeners = [];
+      try { firebaseDb.ref('elecgest').off(); } catch(e){}
+      firebaseDb = null;
+    }
+    lastSynced = null;
+    await initSync();
+    render();
+  };
+
+  $('#fb-disconnect').onclick = () => {
+    if (!confirm('Se déconnecter de Firebase ?')) return;
+    if (firebaseDb) {
+      listeners.forEach(l => { try { l.ref.off(l.event, l.cb); } catch(e){} });
+      listeners = [];
+      try { firebaseDb.ref('elecgest').off(); } catch(e){}
+      firebaseDb = null;
+    }
+    lastSynced = null;
+    localStorage.removeItem(FIREBASE_CONFIG_KEY);
+    setSyncStatus('local');
+    toast('Déconnecté', 'warn');
+    render();
   };
 
   $('#addSeller').onclick = () => {
     const n = $('#newSeller').value.trim();
     if (!n) return toast('Nom vide', 'err');
     state.sellers.push({ id: uid(), nom: n });
-    save(); render(); toast('Vendeur ajouté');
+    save(); render(); toast('Ajouté');
   };
   $$('[data-delseller]').forEach(b => b.onclick = () => {
     state.sellers = state.sellers.filter(v => v.id !== b.dataset.delseller);
-    save(); render(); toast('Vendeur supprimé', 'warn');
+    save(); render(); toast('Supprimé', 'warn');
   });
 
   $('#addSupplier').onclick = () => {
     const n = $('#newSupplier').value.trim();
     if (!n) return toast('Nom vide', 'err');
     state.suppliers = state.suppliers || [];
-    if (state.suppliers.some(s => s.nom.toLowerCase() === n.toLowerCase())) return toast('Ce fournisseur existe déjà', 'warn');
+    if (state.suppliers.some(s => s.nom.toLowerCase() === n.toLowerCase())) return toast('Existe déjà', 'warn');
     state.suppliers.push({ id: uid(), nom: n, tel: '', email: '', adresse: '' });
-    save(); render(); toast('Fournisseur ajouté');
+    save(); render(); toast('Ajouté');
   };
   $$('[data-delsupplier]').forEach(b => b.onclick = () => {
     state.suppliers = (state.suppliers || []).filter(v => v.id !== b.dataset.delsupplier);
-    save(); render(); toast('Fournisseur supprimé', 'warn');
+    save(); render(); toast('Supprimé', 'warn');
   });
 
   $('#darkToggle').onchange = e => {
@@ -2890,7 +3074,7 @@ function bindSettings() {
     a.download = 'elecgest-sauvegarde-' + todayISO() + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast('Sauvegarde exportée');
+    toast('Exporté');
   };
   $('#btnImport').onchange = e => {
     const f = e.target.files[0]; if (!f) return;
@@ -2900,17 +3084,17 @@ function bindSettings() {
         const data = JSON.parse(ev.target.result);
         if (!data.products || !data.clients) throw new Error('Format invalide');
         if (!Array.isArray(data.suppliers)) data.suppliers = [];
-        state = data; save(); render(); toast('Sauvegarde importée ✅');
+        state = data; save(); render(); toast('Importé ✅');
       } catch (err) { toast('Fichier invalide', 'err'); }
     };
     r.readAsText(f);
   };
   $('#btnReset').onclick = () => {
-    if (!confirm('Réinitialiser TOUTES les données ? Cette action est irréversible.')) return;
+    if (!confirm('Tout réinitialiser ?')) return;
     localStorage.removeItem(STORAGE_KEY);
-    state = loadState();
+    state = loadLocalState();
     draft = null; purchaseDraft = null;
-    render(); toast('Application réinitialisée', 'warn');
+    save(); render(); toast('Réinitialisé', 'warn');
   };
 }
 
@@ -2932,11 +3116,30 @@ $('#themeBtn').onclick = () => {
   updateThemeBtn();
 };
 
+$('#syncBadge').onclick = () => {
+  if (syncStatus === 'local' || syncStatus === 'error') {
+    setRoute('settings');
+  } else {
+    toast('Synchronisé ✅');
+  }
+};
+
 /* ========================================================================
    DÉMARRAGE
    ======================================================================== */
-updateThemeBtn();
-render();
+async function startApp() {
+  updateThemeBtn();
+  setSyncStatus('connecting');
+  try {
+    await initSync();
+  } catch(e) {
+    console.error(e);
+    setSyncStatus('error');
+  }
+  render();
+}
+
+startApp();
 </script>
 </body>
 </html>
